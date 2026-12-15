@@ -1,0 +1,132 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#000}
+body{font-family:Inter,-apple-system,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#world{position:absolute;inset:0;perspective:1600px;background:#050505}
+.app{position:absolute;left:0;top:0;width:720px;height:1280px;overflow:hidden;transform-origin:50% 50%;background:#000}
+.img{position:absolute;inset:0;width:720px;height:1280px;object-fit:cover}
+.sb{position:absolute;left:0;top:0;width:720px;height:60px;font-weight:600;font-size:22px;padding:22px 52px;display:flex;justify-content:space-between;z-index:5}
+.cur{display:inline-block;width:3px;height:1.05em;background:#ffd60a;vertical-align:-4px;margin-left:1px}
+.cur.b{background:#5ea2ef}
+.kb{position:absolute;left:0;bottom:0;width:720px;height:420px;background:#1c1c1e;padding:14px 6px 0}
+.kr{display:flex;justify-content:center;gap:9px;margin-bottom:16px}
+.k{width:56px;height:76px;border-radius:10px;background:#4a4a4c;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:400;color:#fff}
+.k.on{background:#8e8e93;transform:scale(1.05)}
+.k.w{width:100px;background:#2c2c2e}
+.k.sp{width:330px;font-size:22px;color:#ccc}
+#spot .blur{position:absolute;inset:0;width:720px;height:1280px;object-fit:cover;filter:blur(26px) brightness(.45);transform:scale(1.1)}
+#spot .field{position:absolute;left:28px;top:110px;width:664px;height:76px;border-radius:38px;background:rgba(120,120,128,.32);font-size:28px;padding:20px 26px 0 70px;white-space:nowrap;overflow:hidden}
+#spot .field:before{content:'';position:absolute;left:28px;top:24px;width:18px;height:18px;border:3px solid #aaa;border-radius:50%}
+#spot .res{position:absolute;left:28px;top:220px;width:664px;border-radius:26px;background:rgba(60,60,64,.55);padding:20px 22px;display:flex;gap:18px;align-items:center}
+#spot .ic{width:84px;height:84px;border-radius:20px;background:#ffdb4d;display:flex;align-items:center;justify-content:center;color:#111;font-weight:800;font-size:34px}
+#spot .t1{font-size:26px;font-weight:600}#spot .t2{font-size:20px;color:#9a9aa0;margin-top:4px}
+#tg{background:#0e0e10}
+#tg .hd{position:absolute;left:0;top:60px;width:720px;height:100px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:rgba(28,28,30,.92);border-bottom:1px solid #222}
+#tg .bk{color:#5ea2ef;font-size:28px}
+#tg .nm{text-align:center;font-size:26px;font-weight:600}#tg .st{font-size:19px;color:#8e8e93;font-weight:400}
+#tg .av{width:62px;height:62px;border-radius:50%;background:#c96a8a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700}
+#msgs{position:absolute;left:0;top:170px;width:720px;height:700px}
+.bub{position:absolute;right:20px;max-width:520px;padding:14px 20px 14px 22px;border-radius:24px 24px 6px 24px;background:#2b5278;font-size:28px;line-height:1.28}
+.bub.l{left:20px;right:auto;background:#262628;border-radius:24px 24px 24px 6px}
+.bub small{font-size:16px;color:rgba(255,255,255,.55);margin-left:12px}
+#tg .in{position:absolute;left:0;bottom:420px;width:720px;height:96px;background:#1c1c1e;padding:14px 20px;display:flex;gap:14px;align-items:center}
+#tg .in .f{flex:1;height:66px;border-radius:33px;background:#0e0e10;border:1px solid #333;font-size:27px;padding:16px 24px;white-space:nowrap;overflow:hidden}
+#tg .in .c{color:#8e8e93;font-size:34px;width:40px;text-align:center}
+#notes{background:#000}
+#notes .bt{position:absolute;top:84px;width:76px;height:76px;border-radius:38px;background:#1c1c1e;display:flex;align-items:center;justify-content:center;color:#ffd60a;font-size:34px}
+#notes .pill{position:absolute;right:120px;top:84px;width:150px;height:76px;border-radius:38px;background:#1c1c1e;display:flex;align-items:center;justify-content:space-around;color:#ffd60a;font-size:26px}
+#notes .ok{position:absolute;right:28px;top:84px;width:76px;height:76px;border-radius:38px;background:#ffd60a;display:flex;align-items:center;justify-content:center;color:#000;font-size:34px;font-weight:700}
+#notes .date{position:absolute;left:0;width:720px;top:184px;text-align:center;font-size:19px;color:#8e8e93}
+#notes .body{position:absolute;left:40px;top:230px;width:640px;font-size:40px;font-weight:700;line-height:1.2}
+#notes .body2{font-size:30px;font-weight:400;color:#ddd}
+.nt{position:absolute;left:22px;width:676px;border-radius:30px;background:rgba(48,48,50,.82);backdrop-filter:blur(30px);padding:20px 22px 20px 100px;font-size:24px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.nt .ai{position:absolute;left:20px;top:22px;width:60px;height:60px;border-radius:14px;background:#2aa3e0;display:flex;align-items:center;justify-content:center}
+.nt b{display:block;font-size:22px;font-weight:600}
+.nt .tm{position:absolute;right:24px;top:20px;font-size:18px;color:#9a9aa0}
+#ym{background:#7d7468}
+#ym .hd{position:absolute;left:0;top:70px;width:720px;display:flex;justify-content:space-between;padding:0 34px;font-size:22px;color:rgba(255,255,255,.8)}
+#ly{position:absolute;left:44px;top:210px;width:640px;height:640px;overflow:hidden}
+#lyin{position:absolute;left:0;top:0;width:640px}
+.yl{font-size:56px;font-weight:800;line-height:1.08;letter-spacing:-.5px;color:rgba(255,255,255,.32);margin-bottom:34px}
+.yl b{color:#fff;font-weight:800}
+#ym .meta{position:absolute;left:40px;top:900px;display:flex;gap:18px;align-items:center}
+#ym .cv{width:84px;height:84px;border-radius:12px;background:linear-gradient(140deg,#2b2620,#5a5044);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;text-align:center;line-height:1}
+#ym .tn{font-size:28px;font-weight:700}#ym .ar{font-size:20px;color:rgba(255,255,255,.75);margin-top:4px}
+#ym .pb{position:absolute;left:40px;top:1030px;width:640px;height:6px;border-radius:3px;background:rgba(255,255,255,.3)}#ym .pb i{display:block;height:6px;border-radius:3px;background:#fff}
+#ym .ctl{position:absolute;left:0;top:1080px;width:720px;display:flex;justify-content:center;gap:90px;align-items:center;font-size:40px}
+#ym .pp{width:120px;height:120px;border-radius:50%;background:#ffdb4d;display:flex;align-items:center;justify-content:center;gap:12px}#ym .pp i{width:12px;height:42px;background:#111;border-radius:3px}
+#endc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:20}
+#endc .a{font-size:96px;font-weight:800;letter-spacing:-3px;text-align:center;line-height:.95}
+#endc .b{font-size:24px;color:#9a9aa0;margin-top:16px;font-weight:500}
+#vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 75% at 50% 45%,transparent 62%,rgba(0,0,0,.5) 100%);z-index:30}
+</style></head><body>
+<div id="world">
+ <div class="app" id="home"><img class="img" src="assets/home.png"><div id="nts"></div></div>
+ <div class="app" id="spot"><img class="blur" src="assets/home.png"><div class="sb"><span>02:47</span><span></span></div><div class="field" id="q"></div><div class="res" id="sres"><div class="ic">♪</div><div><div class="t1" id="st1"></div><div class="t2" id="st2"></div></div></div><div class="kb" id="kb1"></div></div>
+ <div class="app" id="tg"><div class="sb"><span>02:47</span><span></span></div><div class="hd"><span class="bk">‹ Чаты</span><div class="nm">baby<div class="st" id="tst">в сети</div></div><div class="av">b</div></div><div id="msgs"></div><div class="in"><span class="c">⊕</span><div class="f" id="tin"></div><span class="c">◉</span></div><div class="kb" id="kb2"></div></div>
+ <div class="app" id="notes"><div class="sb"><span>02:47</span><span></span></div><div class="bt" style="left:28px">‹</div><div class="pill"><span>⇪</span><span>•••</span></div><div class="ok">✓</div><div class="date">сегодня в 02:47</div><div class="body" id="nb"></div><div class="kb" id="kb3"></div></div>
+ <div class="app" id="ym"><div class="sb"><span>02:48</span><span></span></div><div class="hd"><span>⌄</span><span>Текст песни</span><span>•••</span></div><div id="ly"><div id="lyin"></div></div>
+  <div class="meta"><div class="cv" id="cv"></div><div><div class="tn" id="tn"></div><div class="ar" id="ar"></div></div></div><div class="pb"><i id="pbi"></i></div><div class="ctl"><span>⏮</span><div class="pp"><i></i><i></i></div><span>⏭</span></div></div>
+ <div id="endc"><div class="a" id="ea"></div><div class="b" id="eb"></div></div>
+</div>
+<div id="vign"></div>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+const W=720,H=1280;const {ease,clamp,lerp,hash,esc,typ}=U;
+const car=(t,c='')=>Math.floor(t*2.4)%2?'':`<span class="cur ${c}"></span>`;
+const ROWS=['йцукенгшщзх','фывапролджэ','ячсмитьбю'];
+function kb(id){const e=document.getElementById(id);let h='';ROWS.forEach((r,i)=>{h+='<div class="kr">'+(i==2?'<div class="k w">⇧</div>':'')+[...r].map(c=>`<div class="k" data-c="${c}">${c}</div>`).join('')+(i==2?'<div class="k w">⌫</div>':'')+'</div>'});h+='<div class="kr"><div class="k w">123</div><div class="k sp" data-c=" ">пробел</div><div class="k w">⏎</div></div>';e.innerHTML=h}
+function press(id,txt){const last=(txt.slice(-1)||'').toLowerCase();document.querySelectorAll('#'+id+' .k').forEach(k=>k.classList.toggle('on',k.dataset.c===last&&txt.length>0))}
+// строки → приложения: 1-я — поиск, повторы и последние — плеер с текстом, остальные — чат / заметки / уведомления по очереди
+const N=SONG.lines.length;const LASTE=SONG.lines[N-1].e;const CYC=U.vmix(['tg','notes','home'],21);
+// 🎲 начало переписки и уведомления — свои у варианта
+const CH=U.alt(['ты где?','не спится'],[['ты где?','не спится'],['не спишь?','неа'],['ты тут?','тут'],['скучаю','и я'],['выйдешь?','уже']],22);
+const NT0=U.alt(['ты спишь?','ответь','ну что ты молчишь','я же вижу что ты в сети'],[['ты спишь?','ответь','ну что ты молчишь','я же вижу что ты в сети'],['алло','перезвони','ты где','видела твою историю'],['ну?','я жду','ответь пж','ладно, спокойной']],23);let ci=0;
+const APP=SONG.lines.map((l,i)=>{if(i==0)return'spot';if(U.isRepeat(l)||i>=N-2)return'ym';return null});
+for(let i=1;i<N;i++)if(!APP[i]){const prev=APP[i-1];APP[i]=(prev&&prev!='spot'&&prev!='ym'&&i>1&&APP[i-2]!==prev)?prev:CYC[(ci++)%3]}
+for(let i=1;i<N;i++)if(APP[i-1]=='ym'&&APP[i]!='ym')APP[i]='ym';   // после плеера — до конца плеер
+const SEG=[];SONG.lines.forEach((l,i)=>{const a=APP[i];if(SEG.length&&SEG[SEG.length-1].app==a)SEG[SEG.length-1].ls.push(l);else SEG.push({app:a,ls:[l],t0:i?l.t-.3:0})});
+SEG.forEach((s,k)=>{s.t1=SEG[k+1]?SEG[k+1].t0:SONG.dur+1});
+function init(){kb('kb1');kb('kb2');kb('kb3');document.getElementById('st1').textContent=SONG.title||'';document.getElementById('st2').textContent=(SONG.artist||'')+' · Музыка';
+ document.getElementById('tn').textContent=SONG.title||'';document.getElementById('ar').textContent=SONG.artist||'';document.getElementById('cv').textContent=(SONG.title||'').slice(0,10);
+ document.getElementById('ea').innerHTML=esc(SONG.title||'').replace(/ /,'<br>');document.getElementById('eb').textContent=SONG.artist||'';
+ const yl=SONG.lines.filter((l,i)=>APP[i]=='ym');document.getElementById('lyin').innerHTML=yl.map((l,k)=>`<div class="yl" id="yl${k}"></div>`).join('');
+ render(0);window.READY=1}
+function appT(id,o){const e=document.getElementById(id);const op=o.op??0;e.style.opacity=op;e.style.display=op<=0?'none':'block';e.style.transform=`translate3d(${o.x||0}px,${o.y||0}px,0) rotateX(${o.rx||0}deg) rotateY(${o.ry||0}deg) rotateZ(${o.rz||0}deg) scale(${o.s||1})`;e.style.borderRadius=(o.r||0)+'px';e.style.zIndex=o.z||1}
+function render(t){
+ // поиск
+ const l0=SONG.lines[0];const q=typ(U.clean(l0.text)||l0.text,l0.t,l0.e-.2,t);document.getElementById('q').innerHTML=esc(q)+(t<l0.e?car(t,'b'):'');press('kb1',t<l0.e?q:'');document.getElementById('sres').style.opacity=clamp((t-(l0.t+l0.e)/2)/.2);
+ // чат: строки tg — исходящие пузыри
+ let h=`<div class="bub l" style="top:200px">${CH[0]}<small>02:44</small></div><div class="bub" style="top:280px">${CH[1]}<small>02:45 ✓✓</small></div>`;let y=360,inp='';
+ SONG.lines.forEach((l,i)=>{if(APP[i]!='tg')return;const sent=l.e-.15,txt=U.clean(l.text)||l.text;if(t>=sent){const k=ease((t-sent)/.18);h+=`<div class="bub" style="top:${y+(1-k)*30}px;opacity:${k}">${esc(txt)}<small>02:47 ✓✓</small></div>`;y+=txt.length>26?130:90}else if(t>=l.t)inp=typ(txt,l.t,sent-.1,t)});
+ if(y>700)h=h.replace(/top:(\d+)px/g,(m,v)=>'top:'+(+v-(y-700))+'px');
+ document.getElementById('msgs').innerHTML=h;document.getElementById('tin').innerHTML=inp?esc(inp)+car(t,'b'):'<span style="color:#666">Сообщение</span>';press('kb2',inp);
+ const tgSeg=SEG.find(s=>s.app=='tg'&&t>=s.t0&&t<s.t1);document.getElementById('tst').textContent=tgSeg&&inp?'печатает…':'в сети';
+ // заметки
+ let nb='',nin='';SONG.lines.forEach((l,i)=>{if(APP[i]!='notes'||t<l.t)return;const txt=U.clean(l.text)||l.text;const x=typ(txt,l.t,l.e-.15,t);nb+=esc(x)+(x.length<txt.length?car(t):'')+'<br>';if(x.length<txt.length)nin=x;const p=U.paren(l.text);if(p&&t>l.e-.1)nb+=`<span class="body2">(${esc(p)})</span><br>`});
+ document.getElementById('nb').innerHTML=nb;press('kb3',nin);
+ // уведомления на домашнем экране
+ let nh='';const NT=NT0;
+ SONG.lines.forEach((l,i)=>{if(APP[i]!='home'||t<l.t-.3)return;const s0=l.t-.3;NT.forEach((s,k)=>{const t0=s0+k*.2;if(t<t0)return;const kk=ease((t-t0)/.22);nh+=`<div class="nt" style="top:${140+k*24+(1-kk)*-160}px;transform:scale(${1-(NT.length-1-k)*.025});opacity:${kk}"><div class="ai">✈</div><b>baby</b>${s}<span class="tm">сейчас</span></div>`});
+  const txt=U.clean(l.text)||l.text;const r=typ(txt,l.t+.3,l.e-.1,t);if(t>l.t+.2){const kk=ease((t-l.t-.2)/.2);nh+=`<div class="nt" style="top:${520+(1-kk)*40}px;opacity:${kk};font-size:34px;font-weight:600;line-height:1.2;padding-top:24px;padding-bottom:28px"><div class="ai">✈</div><b style="color:#9a9aa0;font-weight:500">Ответ для baby</b>${esc(r)}${car(t,'b')}</div>`}});
+ document.getElementById('nts').innerHTML=nh;
+ // плеер с текстом: активная строка заливается белым
+ const yl=SONG.lines.filter((l,i)=>APP[i]=='ym');let act=0;yl.forEach((l,k)=>{if(t>=l.t)act=k;const e=document.getElementById('yl'+k);const txt=l.text;const n=Math.floor(clamp((t-l.t)/(l.e-l.t))*txt.length);e.innerHTML=`<b>${esc(txt.slice(0,n))}</b>${esc(txt.slice(n))}`});
+ let off=0;for(let k=0;k<act;k++){const e=document.getElementById('yl'+k);off+=e?e.offsetHeight+34:0}document.getElementById('lyin').style.transform=`translateY(${-off+150}px)`;
+ document.getElementById('pbi').style.width=(20+clamp(t/SONG.dur)*60)+'%';
+ // камера/переходы
+ const ry=Math.sin(t*.7)*5,rz=Math.sin(t*.45+1)*2.5,rx=3+Math.sin(t*.5)*2,zz=1.06+.04*Math.sin(t*.6);
+ const S={home:{op:0},spot:{op:0},tg:{op:0},notes:{op:0},ym:{op:0}};
+ const si=SEG.findIndex(s=>t>=s.t0&&t<s.t1);const sg=SEG[Math.max(0,si)];
+ S[sg.app]={op:1,s:zz+.08*ease((t-sg.t0)/2),ry,rz,rx,z:3};
+ if(si>0){const pv=SEG[si-1];const d=t-sg.t0;if(d<.6){const u=ease(d/.6),k=Math.sin(Math.PI*d/.6);S[pv.app]={op:1,s:lerp(zz,.6,k),x:-780*u,r:56*k,ry:ry+10*k,rz,rx,z:2};S[sg.app]={op:1,s:lerp(zz,.6,k),x:780*(1-u),r:56*k,ry:ry-10*k,rz,rx,z:3}}}
+ if(t<.35){const u=ease(t/.3);S.home={op:1,s:zz,ry,rz,rx,z:1};S.spot.op=u;S.spot.y=(1-u)*-80}
+ if(t>=LASTE+.2){const u=ease((t-LASTE-.2)/.6);const a=sg.app;S[a]={op:1-u,s:lerp(1.1,.55,u),ry:15*u,r:60*u,z:5};S.home={op:.35*u,s:1.1,z:1}}
+ for(const k in S)appT(k,S[k]);
+ const E=document.getElementById('endc');const eu=ease((t-LASTE-.5)/.5);E.style.opacity=eu;E.style.transform=`scale(${lerp(1.15,1,eu)})`;
+}
+document.fonts.ready.then(init);
+</script></body></html>

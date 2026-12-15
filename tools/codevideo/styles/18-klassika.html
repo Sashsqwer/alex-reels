@@ -1,0 +1,282 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Cormorant+Garamond:wght@600&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:var(--bg)}
+body{font-family:'JetBrains Mono',monospace}
+:root{--bg:#09080d;--doc:#0c0b11;--bar:#121119;--line:#1f1d2a;--a:#ff2d63;--b:#f6c445;--w:#e7e4f6;--cm:#5e5b72;--kw:#b9c1ff;--o:#ff9f43;--pk:#ff3d8b;--no:#3c3a4c;--hl:#3a4485;--sel:#363e78}
+#stage{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+#glow{position:absolute;inset:0;opacity:0}
+#view{position:absolute;inset:0;perspective:1500px}
+#cam{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d}
+#doc{position:absolute;left:0;top:0;width:1100px;background:var(--doc)}
+/* своя рамка: полоса с вкладкой «♪ имя.song», волной-значком и «онлайн» с метками курсоров */
+.tabs{position:absolute;left:-40px;top:-128px;height:68px;width:1180px;background:var(--bar);border-bottom:2px solid var(--line);white-space:nowrap}
+.tabs .t{position:absolute;left:40px;top:0;height:68px;padding:0 30px 0 22px;background:var(--doc);border-bottom:4px solid var(--a);color:var(--w);font-size:24px;font-weight:700;line-height:66px}
+.tabs .t svg{vertical-align:-5px;margin-right:12px}
+.tabs .t s{text-decoration:none;color:var(--cm);margin-left:22px;font-weight:500}
+.tabs .on{position:absolute;top:0;line-height:68px;color:var(--cm);font-size:21px;font-weight:700}
+.tabs .on i{display:inline-block;width:14px;height:14px;margin-right:10px;vertical-align:-1px}
+.tabs .on .ia{background:var(--a);border-radius:50%}.tabs .on .ib{background:var(--b);transform:rotate(45deg) scale(.85)}
+.ln{position:absolute;left:0;height:64px;line-height:64px;white-space:pre;font-size:30px;font-weight:800;width:1100px}
+.tr{font-size:24px;font-weight:600;font-style:italic;opacity:.85}
+.no{position:absolute;left:0;width:56px;text-align:right;color:var(--no);font-weight:700;font-size:24px}
+.no.on{color:var(--w)}
+.tx{position:absolute;left:96px;z-index:2}
+.sel{position:absolute;left:84px;top:6px;height:52px;background:var(--sel);opacity:0;border-radius:3px}
+.w{color:var(--w)}.cm{color:var(--cm)}.a{color:var(--a)}.b{color:var(--b)}.kw{color:var(--kw)}.o{color:var(--o)}.pk{color:var(--pk)}
+.hlw{border-radius:3px}
+#stat{position:absolute;left:-40px;height:50px;width:1180px;border-top:2px solid var(--line);background:var(--bar);color:var(--cm);font-size:19px;font-weight:700;line-height:48px;padding-left:40px;white-space:pre}
+/* курсоры: «леденец» (черта с кружком) — первый, черта с ромбом — второй; без подписей */
+#ca{position:absolute;z-index:5;width:7px;height:46px;border-radius:4px;background:var(--a);box-shadow:0 0 16px var(--a)}
+#ca i{position:absolute;left:-5px;top:-12px;width:17px;height:17px;border-radius:50%;background:var(--a)}
+#cb{position:absolute;z-index:5;width:5px;height:50px;background:var(--b);box-shadow:0 0 12px var(--b)}
+#cb i{position:absolute;left:-6px;top:-16px;width:17px;height:17px;background:var(--b);transform:rotate(45deg)}
+#pop{position:absolute;z-index:6;font-size:30px;font-weight:800;white-space:pre;opacity:0;transform-origin:50% 100%}
+#ring,#ring2{position:absolute;z-index:6;border-radius:50%;opacity:0}
+/* палитра команд (выделили всё → окно → мышка жмёт пункт) */
+#pal{position:absolute;z-index:10;width:470px;background:var(--bar);border:2px solid var(--line);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.7);opacity:0;overflow:hidden;font-weight:700}
+#pal .in{height:70px;line-height:70px;padding-left:28px;font-size:28px;color:var(--w);border-bottom:2px solid var(--line)}
+#pal .in b{color:var(--a)}
+#pal .it{height:62px;line-height:62px;padding-left:28px;font-size:24px;color:var(--cm);display:flex;justify-content:space-between;padding-right:26px}
+#pal .it small{font-size:18px;color:var(--no)}
+#pal .it.on{background:var(--sel);color:var(--w)}
+#mouse{position:absolute;z-index:11;width:34px;height:44px;opacity:0}
+/* значок на свечении и в финале — логотип «A·B» (как AB·SMM): буквы без плитки, золотая линия, «// now playing» */
+#ico{position:absolute;left:360px;top:560px;width:360px;height:300px;margin:-150px 0 0 -180px;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#ico .ab{font:600 200px/1 'Cormorant Garamond',serif;color:#dcc28f;letter-spacing:2px;white-space:nowrap;text-shadow:0 0 40px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.6)}
+#ico .ab i{font-style:normal;color:#e0607e;margin:0 4px}
+#ico .abl{width:200px;height:2px;margin:10px 0 14px;background:linear-gradient(90deg,transparent,#dcc28f,transparent)}
+#ico .abp{font:700 22px 'JetBrains Mono',monospace;color:var(--cm);letter-spacing:1px;text-shadow:0 0 12px rgba(0,0,0,.9)}
+#end{position:absolute;left:60px;width:600px;text-align:center;opacity:0;font-weight:800;white-space:nowrap;padding:26px 0 30px;border-radius:18px}
+#end.card{background:var(--bar);border:2px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.7)}
+#end .t1{font-size:52px;color:var(--w)}#end .t2{font-size:24px;color:var(--cm);margin-top:10px;font-weight:700}
+#vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 75% at 50% 40%,transparent 50%,rgba(0,0,0,.6) 100%)}
+</style></head><body>
+<div id="stage"><div id="glow"></div>
+<div id="view"><div id="cam"><div id="doc">
+ <div class="tabs"><div class="t" id="tab"></div><div class="on" id="on"></div></div>
+ <div id="lines"></div><div id="stat"></div>
+ <div id="ca"><i></i></div><div id="cb"><i></i></div><div id="pop"></div><div id="ring"></div><div id="ring2"></div>
+ <div id="pal"><div class="in" id="pin"></div><div class="it" id="pi0"></div><div class="it" id="pi1"></div><div class="it" id="pi2"></div></div>
+ <svg id="mouse" viewBox="0 0 34 44"><path d="M3 3 L3 34 Q3 37 6 35 L12 30 L17 41 Q18 43 20 42 L24 40 Q26 39 25 37 L20 26 L28 26 Q31 26 29 23 Z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/></svg>
+</div></div></div>
+<div id="ico"><div class="ab">A<i>·</i>B</div><div class="abl"></div><div class="abp">// now playing</div></div>
+<div id="end"><div class="t1" id="e1"></div><div class="t2" id="e2"></div></div>
+<div id="vign"></div></div>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): k — ключ в SONG.opts, def — по умолчанию, cap — писать в подписи, tog — переключатель 1/0, sw — цвет кружка; pool — эффекты для «🧪 Свой микс» -->
+<script type="application/json" id="style-opts">
+{"opts":[
+ {"k":"fx","name":"Эффекты","cap":1,"def":"classic","v":[["classic","🎬 Классика","подсветка слова, клик, выделить всё, свечение"],["calm","🌙 Спокойно","только подсветка и плавные отъезды"],["bright","✨ Ярко","слова выпрыгивают, наезды, кольца, свечение"],["drama","🎭 Драма","окно команд, отъезды, 3D, свечение"],["own","🧪 Свой набор","эффекты выбираешь сам"]]},
+ {"k":"pal","name":"Цвет","cap":1,"def":"orig","v":[["orig","🎬 Как в первом"],["rnd","🎲 По песне"],["mint","Мята"],["ice","Лёд"],["sunset","Закат"],["violet","Фиолет"],["mono","Белый"]],
+  "sw":{"orig":"#ff2d63","mint":"#3dffa0","ice":"#5ad1ff","sunset":"#ff7a3d","violet":"#b07bff","mono":"#ffffff"}},
+ {"k":"cam","name":"Камера","cap":1,"def":"norm","v":[["soft","🌊 Мягко","наклоны меньше, движения длиннее"],["norm","🎥 Как в первом","наклоны ±7°, наезды за курсором"],["strong","🌀 Сильно","большие наклоны и 3D-повороты"]]},
+ {"k":"ab","name":"🅰️ Карточка A·B","cap":1,"def":"auto","v":[["auto","Сама","как задумано: на свечении припева и иногда в финале"],["mid","В середине","на строке посередине куска"],["end","В финале","над названием в конце"],["both","В середине и в финале"],["none","Не показывать","ни на свечении, ни в финале"]]},
+ {"k":"two","name":"👥 Второй курсор","tog":1,"def":"1"}
+],
+ "pool":[["hl","🖍 Подсветка слова"],["ring","⭕ Клик"],["pop","✨ Слово выпрыгивает"],["sel","🗂 Выделить всё + окно"],["reveal","🅰️ A·B здесь (свечение)"],["over","🔭 Отъезд"]]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🎬 Классика: как наши первые ролики (scene.html), но для любой песни. Строки песни печатаются кодом в редакторе, слово — когда его поют
+// (U.wordTimes); камера-пружина летит за курсором с длинными наездами и наклонами ±7° через строку, 3D-повороты; второй курсор печатает
+// свои строки; на словах — подсветка, клик, «выпрыгивание»; припев (U.isRepeat) — особые ходы: свечение с горизонта и значок, выделить всё + окно команд.
+// Своё, не чужое: рамка редактора (вкладка ♪ .song, «онлайн» с метками), курсоры «леденец» и «ромб» без подписей, окно команд вместо диалога, свой значок и финал.
+// От названия песни или 🎲 (U.rng): формы строк кода, кто какую строку печатает, порядок эффектов, стороны наклонов, глубина наездов, финал.
+// 🎛 Настройки: fx — набор эффектов, pal — цвета (по умолчанию как в первом ролике), cam — сила камеры, two — второй курсор.
+const W=720,H=1280,LH=64,TOP=40,TX=96,MAXC=32;let CW=18;
+const {ease,clamp,hash,esc}=U;const S=SONG;
+const PALS={orig:{bg:'#09080d',doc:'#0c0b11',bar:'#121119',line:'#1f1d2a',a:'#ff2d63',b:'#f6c445',w:'#e7e4f6',cm:'#5e5b72',kw:'#b9c1ff',o:'#ff9f43',pk:'#ff3d8b',no:'#3c3a4c',hl:'#3a4485',sel:'#363e78',gl:'255,92,52',gd:'90,20,18'},
+ mint:{bg:'#050b09',doc:'#07100d',bar:'#0b1813',line:'#163327',a:'#3dffa0',b:'#e4ff6b',w:'#e8fff1',cm:'#4c7a62',kw:'#7dffd4',o:'#c6ff2e',pk:'#2ef2c4',no:'#1f4434',hl:'#145a3e',sel:'#13402e',gl:'61,255,160',gd:'8,60,36'},
+ ice:{bg:'#05080e',doc:'#080d16',bar:'#0d1420',line:'#1a2738',a:'#5ad1ff',b:'#ff7ad9',w:'#eef8ff',cm:'#4a6a85',kw:'#c3b5ff',o:'#9be8ff',pk:'#ff9ae6',no:'#24364d',hl:'#1d4a73',sel:'#1b3552',gl:'90,180,255',gd:'14,30,70'},
+ sunset:{bg:'#0d0706',doc:'#120a08',bar:'#1a0f0c',line:'#2e1c16',a:'#ff7a3d',b:'#ffd166',w:'#fff1e6',cm:'#80614f',kw:'#ffb4a2',o:'#ff4d6d',pk:'#ffd166',no:'#4a3026',hl:'#6b2f1e',sel:'#4d2418',gl:'255,120,50',gd:'90,30,10'},
+ violet:{bg:'#09060f',doc:'#0d0916',bar:'#140f20',line:'#251c38',a:'#b07bff',b:'#5cf2d6',w:'#f1eaff',cm:'#6b5a8a',kw:'#ff9de2',o:'#ffd36b',pk:'#ff6bd6',no:'#352a4d',hl:'#3c2a6b',sel:'#2f2354',gl:'170,110,255',gd:'40,16,80'},
+ mono:{bg:'#070707',doc:'#0b0b0b',bar:'#121212',line:'#222',a:'#ffffff',b:'#9aa4ff',w:'#f2f2f2',cm:'#666',kw:'#bdbdbd',o:'#ffffff',pk:'#c9ceff',no:'#333',hl:'#3a3a3a',sel:'#2c2c2c',gl:'230,230,255',gd:'40,40,50'}};
+const PK=U.opt('pal','orig'),PAL=PALS[PK]||(PK=='rnd'?PALS[U.pick(['orig','mint','ice','sunset','violet'],1)]:PALS.orig);
+for(const k in PAL)document.documentElement.style.setProperty('--'+k,PAL[k]);
+// ---- 🎛 набор эффектов: на обычных строках — по кругу (перемешан по песне), на припеве — особые ходы ----
+const ALLFX=['hl','ring','pop','sel','reveal','over'];
+const PACKS={classic:{line:['hl','ring','hl','over','pop','hl'],rep:['reveal','sel'],ci:1},
+ calm:{line:['hl','none','hl','over','none'],rep:['over','reveal'],ci:.75},
+ bright:{line:['pop','ring','hl','pop','ring'],rep:['reveal','pop'],ci:1.1},
+ drama:{line:['ring','over','pop','hl'],rep:['sel','reveal'],ci:1.3}};
+const own=U.FXS.filter(k=>ALLFX.includes(k));PACKS.own={line:own.length?own:['hl'],rep:own.filter(k=>k=='reveal'||k=='sel'||k=='over').concat(own.length?[]:['reveal']),ci:1};
+if(!PACKS.own.rep.length)PACKS.own.rep=PACKS.own.line.slice();
+const PN=PACKS[U.opt('fx','classic')]?U.opt('fx','classic'):'classic',PACK=PACKS[PN];
+// 🎲 вариант берёт 4 эффекта из набора (у каждого варианта свой рецепт), свой набор — целиком
+const POOL=U.shuffle(PACK.line,2).slice(0,PN=='own'?99:4),REP=U.shuffle(PACK.rep,3);
+// камера: сила наклонов; 🎲 — глубина наезда, с какой стороны первый наклон, подъём
+const CI={soft:.55,norm:1,strong:1.5}[U.opt('cam','norm')]*(U.opt('cam','')?1:PACK.ci);
+const CAMS=U.opt('cam','norm'),WM=CAMS=='soft'?.8:CAMS=='strong'?1.12:1;
+const r4=U.rng(4),ZB=2.18+r4()*.22,SIDE0=r4()<.5?-1:1;
+const TWO=U.on('two');
+// ---- песня → строки кода (слова песни — идентификаторы; связки — свои) ----
+const FORMS=U.shuffle([0,1,2,3,4],5);const CON=U.pick(['.с(','.для(','.про(','.to('],6);
+const lc=s=>s.toLowerCase(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1).toLowerCase();
+const strip=s=>s.replace(/[^\p{L}\p{N}'’-]+/gu,'').replace(/^[-'’]+|[-'’]+$/g,'');
+// кто печатает: первый (a) или второй (b); узор по песне
+const WHO_P=U.pick([[0,0,1,0,1,1],[0,1,0,1],[0,0,1,1],[0,1,1,0]],7);
+function code(ws,who,i){const P=(s,c,w=-1)=>({s,c,w});const n=ws.length;const id=(k,c,first)=>P(first?lc(ws[k]):cap(ws[k]),c,k);
+ const camel=(a,b,c)=>{const r=[];for(let k=a;k<=b;k++)r.push(id(k,c,k==a));return r};const sub=who?'b':'a';
+ if(n==1)return[id(0,sub,1),P('();','w')];
+ if(n==2)return[id(0,sub,1),P('.','w'),id(1,'w',1),P('();','w')];
+ if(n==3)return[id(0,sub,1),P('.','w'),id(1,'w',1),P('(','w'),id(2,'o',1),P(');','w')];
+ const f=FORMS[i%FORMS.length];
+ if(f==0)return[id(0,sub,1),P('.','w'),id(1,'w',1),P('(','w'),...camel(2,n-2,'w'),P(CON,'kw'),id(n-1,'o',1),P('));','w')];
+ if(f==1){const r=[P('const ','kw'),...camel(0,1,sub),P(' = ','w'),id(2,'w',1),P('("','w')];for(let k=3;k<n;k++){if(k>3)r.push(P(' ','o'));r.push(P(ws[k],'o',k))}return r.concat([P('");','w')])}
+ if(f==2)return[P('if (','kw'),id(0,sub,1),P(') ','kw'),id(1,'w',1),P('.','w'),...camel(2,n-1,'pk'),P('();','w')];
+ if(f==3){const r=[P('await ','kw'),id(0,sub,1),P('.','w'),...camel(1,2,'w'),P('(','w')];for(let k=3;k<n;k++){if(k>3)r.push(P(', ','w'));r.push(id(k,k==n-1?'o':'w',1))}return r.concat([P(');','w')])}
+ return[id(0,sub,1),P('.','w'),id(1,'w',1),P('(','w'),id(2,'pk',1),P(').','w'),...camel(3,n-1,'w'),P('();','w')]}
+// строки: кусок текста → ряды (длинные переносятся с отступом), тайминг каждого символа — по времени слов
+const LINES=[],ROWS=[];let row=3;   // ряд 1 — комментарий с названием, 2 — пустой
+const hdr='// ♪ '+(S.title||'песня')+(S.artist?' · '+S.artist:'');
+S.lines.forEach((l,i)=>{const wt=U.wordTimes(l).map(x=>({w:strip(x.w),t:x.t,e:x.e})).filter(x=>x.w);const ws=wt.map(x=>x.w);
+ const who=TWO&&i>0?WHO_P[i%WHO_P.length]:0;
+ if(i>0&&(l.t-S.lines[i-1].e>.9||i%4==0))row++;   // пустой ряд — на паузе или раз в 4 строки
+ let pc=ws.length?code(ws,who,i):[{s:'// '+U.clean(l.text),c:'cm',w:-1}];const pr=U.paren(l.text);if(pr)pc.push({s:'  // '+pr,c:'cm',w:-1});
+ // символы → время: ключ на конце каждого слова
+ let pos=0;const keys=[[0,l.t]];pc.forEach(p=>{p.a=pos;pos+=p.s.length;p.b=pos;if(p.w>=0)keys.push([pos,Math.max(keys[keys.length-1][1]+.01,wt[p.w].e)])});
+ const tEnd=Math.max(keys[keys.length-1][1]+.08,Math.min(l.e-.05,keys[keys.length-1][1]+.25));keys.push([pos,tEnd]);
+ // перенос: ряд ≤ MAXC символов, рвём после «(», «, », пробела; продолжение — с отступом 4
+ const rows=[];let cur={a:0,ind:0,p:[]},len=0;
+ pc.forEach((p,k)=>{if(len+p.s.length>MAXC&&cur.p.length&&len>8){const brk=cur.p.map((q,j)=>/[(,\s]$/.test(q.s)||q.w<0&&j==cur.p.length-1?j:-1).filter(j=>j>=0).pop();
+   let mv=[];if(brk!==undefined&&brk<cur.p.length-1)mv=cur.p.splice(brk+1);cur.b=cur.p.length?cur.p[cur.p.length-1].b:cur.a;rows.push(cur);cur={a:cur.b,ind:4,p:mv};len=mv.reduce((s,q)=>s+q.s.length,0)}
+  cur.p.push(p);len+=p.s.length});cur.b=pos;rows.push(cur);
+ rows.forEach(r=>{r.n=row++;r.li=i;ROWS.push(r)});
+ // 🇷🇺 перевод (line.tr): серый комментарий «// …» под строкой кода, мельче, печатается, когда строка допечатана
+ const trR=[];if(l.tr){let cur='';for(const w of ('// '+l.tr).split(' ')){if((cur+' '+w).trim().length>MAXC+6&&cur){trR.push(cur);cur='    '+w}else cur=(cur?cur+' ':'')+w}if(cur)trR.push(cur)}
+ const trRows=trR.map(x=>({n:row++,s:x}));
+ // ключевое слово: выбранное в миксе или самое длинное
+ const ov=U.fxLine(i);let kwi=-1;if(ov&&ov.w>=0){const fw=strip(U.fxWord(l,ov.w)||'');kwi=ws.findIndex(w=>lc(w)==lc(fw))}
+ if(kwi<0)ws.forEach((w,k)=>{if(kwi<0||w.length>ws[kwi].length)kwi=k});
+ const kp=pc.find(p=>p.w==kwi&&kwi>=0);
+ LINES.push({l,i,wt,ws,pc,keys,rows,trRows,who,n0:rows[0].n,kw:kp?{p:kp,t:wt[kwi].t,e:wt[kwi].e}:null,rep:U.isRepeat(l)})});
+window.TR_OWN=true;   // перевод рисует сам стиль (common.js не добавляет субтитр)
+const NR=row;const lastE=S.lines[S.lines.length-1].e;
+// эффект каждой строки: припев — особый ход; нет припева — свечение посередине; 🧪 по строкам (fxl) и припев (fxc) — из микса
+let ri=0;const FC=U.fxChorus();
+LINES.forEach((L,i)=>{let k=POOL[i%POOL.length];
+ if(L.rep&&FC=='auto')k=REP[ri++%REP.length];else if(L.rep&&FC!='same')k=FC=='none'||ALLFX.includes(FC)?FC:k;
+ const ov=U.fxLine(i);if(ov&&(ov.k=='none'||ALLFX.includes(ov.k)))k=ov.k;L.fx=k});
+if(!LINES.some(L=>L.rep)&&LINES.length>=4&&PN!='own'&&FC=='auto'){const m=Math.floor(LINES.length/2);if(!U.fxLine(m))LINES[m].fx=REP[0];if(LINES.length>=6&&REP[1]&&!U.fxLine(LINES.length-2))LINES[LINES.length-2].fx=REP[1]}
+// окну команд нужно время: строка короче 1.8 с — кликом
+// 🅰️ карточка A·B (свечение снизу + логотип): «Настроить» → ab = auto (сама) · mid · end · both · none; «По строкам» → «A·B здесь» (reveal на строке) — тогда сама не появляется
+const AB=U.opt('ab','auto'),ABU=LINES.filter(L=>{const o=U.fxLine(L.i);return o&&o.k==='reveal'}).length>0;
+if(ABU||AB!=='auto')LINES.forEach(L=>{const o=U.fxLine(L.i);if(L.fx==='reveal'&&!(o&&o.k==='reveal'))L.fx=L.l.e-L.l.t>=1.8?'sel':'pop'});
+if(!ABU&&(AB==='mid'||AB==='both')&&LINES.length){const m=(LINES.length-1)/2;let b=-1;LINES.forEach((L,i)=>{if(L.l.e-L.l.t>=1.1&&(b<0||Math.abs(i-m)<Math.abs(b-m)))b=i});if(b<0)b=Math.round(m);LINES[b].fx='reveal'}
+LINES.forEach(L=>{if(L.fx=='sel'&&L.l.e-L.l.t<1.8)L.fx='ring';if(L.fx=='reveal'&&L.l.e-L.l.t<1.1&&!(U.fxLine(L.i)||{}).k&&!(AB==='mid'||AB==='both'))L.fx='pop';if((L.fx=='hl'||L.fx=='ring'||L.fx=='pop')&&!L.kw)L.fx='none'});
+const FIN=AB==='end'||AB==='both'?'icon':AB==='auto'&&!ABU?U.pick(['icon','wide'],8):'wide';
+const ENDAB=AB==='end'||AB==='both'||(AB==='auto'&&!ABU);   // логотип в финале: «Сама» — как раньше, «В финале»/«и там и там» — всегда, иначе — нет
+// ---- набор: сколько символов строки напечатано к моменту t ----
+function typedL(L,t){const k=L.keys;if(t<k[0][1])return 0;for(let j=1;j<k.length;j++)if(t<k[j][1]){const a=k[j-1],b=k[j];return Math.floor(a[0]+(b[0]-a[0])*(t-a[1])/(b[1]-a[1])+1e-6)}return k[k.length-1][0]}
+const rowY=n=>TOP+(n-1)*LH;
+// перенос: курсор переходит на новый ряд, когда там появилась первая буква
+function posIn(L,c){let r=L.rows[0];for(const q of L.rows)if(c>q.a)r=q;return{x:TX+(r.ind+c-r.a)*CW,y:rowY(r.n)+LH/2,n:r.n}}
+function lastOf(who,t){let r=null;for(const L of LINES)if((who<0||L.who==who)&&t>=L.l.t-.05)r=L;return r}
+function cur(who,t){const L=lastOf(who,t);if(!L)return who?null:{x:TX,y:rowY(3)+LH/2,n:3};return posIn(L,typedL(L,t))}
+function wordPos(L){const p=L.kw.p;const a=posIn(L,p.a+1);return{x:a.x-CW,w:p.s.length*CW,y:a.y,n:a.n}}
+function typing(L,t){return t>=L.l.t-.1&&t<=L.keys[L.keys.length-1][1]+.12}
+// ---- камера: режимы по времени, пружина считается заранее ----
+const MODES=[];
+LINES.forEach((L,i)=>{const l=L.l,d=l.e-l.t,side=SIDE0*(i%2?1:-1);const z=ZB+((i*7)%3)*.07;
+ // камера смотрит на код прямо (плоскость текста параллельна экрану): только мягкий крен ±7° и короткий 3D-поворот на перелёте к новой строке
+ const f={z,rz:7*CI*side,ry:0,rx:0};const g={z:z+.1,rz:-6*CI*side,ry:0,rx:0};const turn=Object.assign({},f,{ry:(CAMS=='strong'?16:9)*CI*side});
+ if(L.fx=='reveal'){const rv=Math.min(2.3,Math.max(1.1,d*.75));MODES.push([l.t-.05,'reveal',{}],[l.t+rv,'follow',g]);L.rv=[l.t,l.t+rv];return}
+ if(i%3!=2&&i>0)MODES.push([l.t-.05,'follow',turn],[l.t+.3,'follow',f]);else MODES.push([l.t-.05,'follow',f]);
+ if(L.fx=='sel'){const s0=l.e-1.5;L.sl=s0;MODES.push([s0,'dialog',{z:1.35,rz:-5*CI*side,ry:0,rx:0,L}],[s0+1.35,'follow',g]);return}
+ if(L.fx=='pop'&&L.kw)MODES.push([L.kw.t-.08,'punch',{z:z+.55,rz:-3*CI*side,ry:0,rx:0,L}],[Math.min(l.e,L.kw.e+.45),'follow',g]);
+ else if(L.kw&&d>1.6&&L.kw.t>l.t+.35)MODES.push([L.kw.t-.05,'follow',g]);   // наклон меняется на ключевом слове, как в первом ролике
+ if(L.fx=='over')MODES.push([l.t+d*.62,'over',{z:1.02,rz:-3*CI*side,ry:0,rx:0,n:L.rows[L.rows.length-1].n}]);
+ const nx=LINES[i+1];if(nx&&nx.l.t-l.e>1.3&&L.fx!='over')MODES.push([l.e+.15,'over',{z:1.1,rz:3*CI*side,ry:0,rx:0,n:L.rows[L.rows.length-1].n}])});
+MODES.sort((a,b)=>a[0]-b[0]);MODES.push([lastE+.15,'end',{}]);
+function mode(t){let m=MODES[0];for(const x of MODES)if(t>=x[0])m=x;return m}
+const MIDN=Math.round((3+NR)/2);
+function target(t){const [t0,md,p]=mode(t);
+ if(md=='follow'){let A=null;for(const L of LINES)if(typing(L,t))A=L;if(!A)A=lastOf(-1,t)||LINES[0];const c=posIn(A,typedL(A,t));
+  return{fx:Math.max(c.x,190),fy:c.y,sx:W*.64,sy:H*.36,z:p.z,rz:p.rz,ry:p.ry,rx:p.rx,gl:0}}
+ if(md=='punch'){const q=wordPos(p.L);return{fx:q.x+q.w/2,fy:q.y,sx:W*.5,sy:H*.4,z:p.z,rz:p.rz,ry:p.ry,rx:p.rx,gl:0}}
+ if(md=='over')return{fx:430,fy:rowY(Math.max(4,p.n-2)),sx:W*.5,sy:H*.42,z:p.z,rz:p.rz,ry:p.ry,rx:p.rx,gl:0};
+ if(md=='dialog'){const q=palXY(p.L);return{fx:q.x+235,fy:q.y+120,sx:W*.5,sy:H*.42,z:p.z,rz:p.rz,ry:p.ry,rx:p.rx,gl:0}}
+ // свечение: камера прямо, отъезжает, код уходит вверх кадра, снизу — свет и значок (без взгляда снизу)
+ if(md=='reveal'){const c=cur(-1,t)||{n:3};return{fx:430,fy:rowY(c.n),sx:W*.5,sy:H*.3,z:.66,rz:-1,ry:0,rx:0,gl:1}}
+ return{fx:440,fy:rowY(MIDN),sx:W*.5,sy:H*.27,z:Math.min(.62,11/Math.max(8,NR)),rz:FIN=='icon'?-1.5:0,ry:0,rx:0,gl:FIN=='icon'?1:.7}}
+const DT=1/600,KEYS=['fx','fy','sx','sy','z','rz','ry','rx','gl'],WK={fx:17,fy:17,sx:9,sy:9,z:8,rz:6,ry:6,rx:7,gl:5};let TAB=[];
+function build(){let s={fx:300,fy:-40,sx:W*.5,sy:H*.45,z:1.35,rz:-6*SIDE0,ry:0,rx:0,gl:0},v={};KEYS.forEach(k=>v[k]=0);
+ for(let i=0;i<=(S.dur+1.5)/DT;i++){const g=target(i*DT);for(const k of KEYS){const w=WK[k]*WM;v[k]+=(w*w*(g[k]-s[k])-2*w*v[k])*DT;s[k]+=v[k]*DT}if(i%5==0)TAB.push(Object.assign({},s))}}
+function cam(t){const f=Math.max(0,t)/(DT*5),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};KEYS.forEach(k=>o[k]=a[k]+(b[k]-a[k])*u);return o}
+// окно команд — под строкой, на которой появилось
+function palXY(L){return{x:TX+30,y:rowY(L.rows[L.rows.length-1].n)+86}}
+const REL={};let STAT;
+function init(){CW=charW();
+ const nm=(U.words(S.title)[0]||'song').toLowerCase().slice(0,14);
+ document.getElementById('tab').innerHTML=`<svg width="26" height="26" viewBox="0 0 26 26"><g fill="${PAL.a}"><rect x="2" y="10" width="4" height="8" rx="2"/><rect x="8" y="5" width="4" height="18" rx="2"/><rect x="14" y="8" width="4" height="12" rx="2"/><rect x="20" y="12" width="4" height="5" rx="2"/></g></svg>${esc(nm)}.song<s>×</s>`;
+ const box=document.getElementById('lines');
+ for(let n=1;n<=NR;n++){const d=document.createElement('div');d.className='ln';d.style.top=rowY(n)+'px';d.innerHTML=`<div class="sel"></div><div class="no">${n}</div><div class="tx"></div>`;box.appendChild(d);REL[n]={d,tx:d.querySelector('.tx'),no:d.querySelector('.no'),sel:d.querySelector('.sel')}}
+ REL[1].tx.innerHTML=`<span class="cm">${esc(hdr)}</span>`;
+ document.getElementById('doc').style.height=(rowY(NR)+140)+'px';STAT=document.getElementById('stat');STAT.style.top=(rowY(NR)+40)+'px';
+ const tw=document.getElementById('tab').offsetWidth;document.getElementById('on').style.left=(40+tw+40)+'px';
+ document.getElementById('e1').textContent=(S.title||'').length>22?S.title.slice(0,21)+'…':(S.title||'');document.getElementById('e2').textContent=(S.artist||'').slice(0,34);
+ build()}
+const $=id=>document.getElementById(id);
+function ringAt(e,x,y,r,b,o){e.style.left=(x-r)+'px';e.style.top=(y-r)+'px';e.style.width=e.style.height=(2*r)+'px';e.style.border=b;e.style.opacity=o}
+function render(t){
+ const end=t>lastE+.15;
+ // какой ход сейчас: выделить всё (sel), свечение (reveal)
+ let sel=null,rev=null;for(const L of LINES){if(L.fx=='sel'&&t>=L.sl&&t<L.sl+1.4)sel=L;if(L.rv&&t>=L.rv[0]&&t<L.rv[1])rev=L}
+ const selO=sel?clamp((t-sel.sl)/.12)*clamp((sel.sl+1.4-t)/.1):0;
+ const done={};
+ for(const L of LINES){const c=typedL(L,t);const hlP=L.fx=='hl'&&L.kw&&t>=L.kw.t-.05&&t<L.kw.e+.6?clamp((t-L.kw.t+.05)/Math.max(.15,L.kw.e-L.kw.t))*clamp((L.kw.e+.6-t)/.2):0;
+  for(const r of L.rows){const E=REL[r.n];let h=' '.repeat(r.ind);
+   if(c>r.a)for(const p of r.p){if(c<=p.a)break;const s=p.s.slice(0,Math.max(0,c-p.a));
+    const hl=hlP>0&&p===L.kw.p?` hlw" style="background:linear-gradient(90deg,var(--hl) ${hlP*100}%,transparent ${hlP*100}%)`:'';h+=`<span class="${p.c}${hl}">${esc(s)}</span>`}
+   E.tx.innerHTML=c>r.a||(r===L.rows[0]&&t>=L.l.t-.02&&c>0)?h:'';done[r.n]=1;
+   E.no.classList.toggle('on',typing(L,t)&&c>=r.a&&(c<r.b||r===L.rows[L.rows.length-1]));
+   E.sel.style.opacity=sel&&c>0&&L.i<=sel.i?selO:0;if(sel)E.sel.style.width=((r.ind+r.b-r.a)*CW+24)+'px'}
+  // 🇷🇺 перевод под строкой: печатается за 0,5 с после конца строки
+  const tE=L.keys[L.keys.length-1][1];let ti=0;for(const q of L.trRows){const E=REL[q.n];const t0=tE+.05+ti*.25;const tx=U.typ(q.s,t0,t0+.5,t);E.tx.innerHTML=tx?`<span class="cm tr">${esc(tx)}</span>`:'';E.no.classList.remove('on');ti++}}
+ // курсоры: первый — «леденец», второй — черта с ромбом; мигают, когда не печатают
+ const A=lastOf(0,t),B=lastOf(1,t);const ca=cur(0,t),cb=cur(1,t);
+ const tA=A&&typing(A,t),tB=B&&typing(B,t);
+ const CA=$('ca');CA.style.left=(ca.x+1)+'px';CA.style.top=(ca.y-23)+'px';CA.style.opacity=end||rev?0:tA?1:(Math.floor(t*2.2)%2?.15:1);
+ const CB=$('cb');if(cb&&TWO){CB.style.display='block';CB.style.left=(cb.x+1)+'px';CB.style.top=(cb.y-25)+'px';CB.style.opacity=end||rev?0:tB?1:(Math.floor(t*2.2+1)%2?.15:1)}else CB.style.display='none';
+ const two=TWO&&B&&t>=B.l.t-.05;
+ $('on').innerHTML=two?'<i class="ia"></i><i class="ib"></i>2 онлайн':'<i class="ia"></i>1 онлайн';
+ const cc=cur(-1,t)||ca;const L0=lastOf(-1,t);
+ STAT.textContent=`● ${String(cc.n).padStart(2,'0')}:${String(L0?typedL(L0,t)+1:1).padStart(2,'0')}   ♪ ${(S.title||'').slice(0,24)}   ${t.toFixed(1)} с`;
+ // клик: двойное кольцо на конце слова · слово выпрыгивает
+ const R=$('ring'),R2=$('ring2'),PP=$('pop');R.style.opacity=0;R2.style.opacity=0;PP.style.opacity=0;
+ for(const L of LINES){if(!L.kw)continue;const q=wordPos(L);
+  if(L.fx=='ring'){const rp=(t-L.kw.e+.05)/.5;if(rp>0&&rp<1){const cx=q.x+q.w,cy=q.y,r=20+30*ease(rp),r2=12+52*ease(rp);
+    ringAt(R,cx,cy,r,'4px solid '+PAL.b,1-rp);ringAt(R2,cx,cy,r2,'2px solid '+PAL.a,(1-rp)*.8)}}
+  if(L.fx=='pop'){const pp=(t-L.kw.t)/.75;if(pp>0&&pp<1){PP.textContent=L.kw.p.s;PP.style.color=PAL.b;PP.style.left=q.x+'px';PP.style.top=(q.y-LH/2)+'px';
+    PP.style.opacity=pp<.15?pp/.15:1-ease((pp-.15)/.85);PP.style.transform=`translateY(${-70*ease(pp)}px) scale(${1+.9*ease(pp)})`;PP.style.textShadow=`0 0 24px ${PAL.b}`}}}
+ // окно команд: появляется, мышка едет к пункту «↻ ещё раз» и жмёт, окно закрывается
+ const PL=$('pal'),M=$('mouse');let po=0;
+ if(sel){const s0=sel.sl,q=palXY(sel);po=clamp((t-s0-.12)/.12)*clamp((s0+1.32-t)/.12);PL.style.left=q.x+'px';PL.style.top=q.y+'px';PL.style.transform=`scale(${.94+.06*po})`;
+  const word=sel.kw?sel.kw.p.s:'припев';const tp=U.typ(lc(word).slice(0,12),s0+.2,s0+.6,t);$('pin').innerHTML=`<b>›</b> ${esc(tp)}<span style="color:var(--a)">${Math.floor(t*4)%2?'':'|'}</span>`;
+  const hov=t>s0+.78,pr=t>s0+.98&&t<s0+1.1;
+  $('pi0').innerHTML='<span>↻ ещё раз</span><small>enter</small>';$('pi1').innerHTML='<span>♪ дальше</span><small>tab</small>';$('pi2').innerHTML='<span>✕ стоп</span><small>esc</small>';
+  $('pi0').className='it'+(hov?' on':'');$('pi0').style.transform=pr?'scale(.97)':'none';
+  const p1=[s0+.3,q.x+440,q.y+330],p2=[s0+.8,q.x+250,q.y+100];const u=ease((t-p1[0])/(p2[0]-p1[0]));M.style.left=(p1[1]+(p2[1]-p1[1])*u)+'px';M.style.top=(p1[2]+(p2[2]-p1[2])*u)+'px'}
+ PL.style.opacity=po;M.style.opacity=po;
+ // камера
+ const k=cam(t);
+ $('view').style.perspectiveOrigin=`${k.sx}px ${k.sy}px`;
+ $('cam').style.transform=`translate(${k.sx}px,${k.sy}px) rotateX(${k.rx}deg) rotateY(${k.ry}deg) rotateZ(${k.rz}deg) scale(${k.z}) translate(${-k.fx}px,${-k.fy}px)`;
+ const gl=clamp(k.gl),bright=PN=='bright'||PN=='drama'?1:.8;
+ $('glow').style.opacity=gl;$('glow').style.background=`radial-gradient(85% 42% at 50% 96%,rgba(${PAL.gl},${.95*bright}) 0%,rgba(${PAL.gl},${.5*bright}) 35%,rgba(${PAL.gd},.55) 65%,rgba(0,0,0,0) 100%),linear-gradient(${PAL.bg} 35%,rgba(${PAL.gd},.9) 100%)`;
+ $('doc').style.opacity=1-.15*gl;$('doc').style.background=gl>.02?`color-mix(in srgb,${PAL.doc} ${Math.round(100-62*gl)}%,transparent)`:PAL.doc;
+ // значок: растёт с горизонта на свечении, в финале — над названием
+ const I=$('ico');let s=0,y=0;
+ if(rev){const a=ease((t-rev.rv[0]-.25)/.8),b=ease((t-rev.rv[1]+.75)/.7);s=Math.max(0,.16+.84*a-.95*b);if(t<rev.rv[0]+.25)s=0;y=300+(1-s)*120}
+ const EN=$('end');let eo=0;
+ if(end){const a=ease((t-lastE-.5)/.6);if(FIN=='icon'){s=.5*a;y=250+(1-a)*60}else{s=.4*a;y=280+(1-a)*40}if(!ENDAB)s=0;eo=clamp((t-lastE-.8)/.3);
+  EN.style.top=(FIN=='icon'?920:920)+'px';EN.className=FIN=='icon'?'':'card';EN.style.transform=`translateY(${(1-eo)*20}px)`}
+ EN.style.opacity=eo;
+ I.style.opacity=s>.02?Math.min(1,s*4):0;I.style.transform=`translateY(${y}px) scale(${s})`;
+}
+// ширина знака — по настоящей строке кода (тот же шрифт и толщина, что у текста), когда шрифт уже загружен; иначе курсор отстаёт от букв
+function charW(){const d=document.createElement('div');d.className='ln';d.style.cssText='visibility:hidden;top:-500px;width:auto';const sp=document.createElement('span');sp.textContent='абвгдеёжзий(),.;"abcdefgh'.repeat(4);d.appendChild(sp);document.getElementById('lines').appendChild(d);const w=sp.getBoundingClientRect().width/sp.textContent.length;d.remove();return w||18}
+Promise.all(["800 30px 'JetBrains Mono'","700 24px 'JetBrains Mono'","600 200px 'Cormorant Garamond'"].map(f=>document.fonts.load(f,'абвabc').catch(()=>0))).then(()=>document.fonts.ready).then(()=>{init();render(0);window.READY=1});
+</script></body></html>

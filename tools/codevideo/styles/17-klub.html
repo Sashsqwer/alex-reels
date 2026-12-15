@@ -1,0 +1,123 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Unbounded:wght@800&family=JetBrains+Mono:wght@700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#030206}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c"></canvas>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Свет", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Розовый и голубой"], ["1", "Огонь"], ["2", "Фиолет и лайм"], ["3", "Синий"], ["4", "Малиновый"]], "cap": 1, "sw": {"0": "#ff2ea0", "1": "#ff4628", "2": "#aa50ff", "3": "#3c78ff", "4": "#ff285a"}}, {"k": "pace", "name": "Сила", "cap": 1, "def": "norm", "v": [["calm", "🐢 Спокойно", "меньше тряски и глитча"], ["norm", "🎵 Обычно"], ["wild", "🔥 Бешено", "тряска и глитч сильнее"]]}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🎛 Клуб: вид из толпы на диджея — за ним огромный LED-экран, слова песни бегут по нему в ритм (точками-светодиодами).
+// Сверху — ферма с прожекторами (лучи в дыму), впереди — руки толпы. Припев — лазеры, стробоскоп, экран мигает в бит. Финал — свет в белое, название на экране.
+// От названия песни (U.rng): цвета света, темп, режимы экрана по строкам (слово / бегущая строка / по буквам), раскраска светодиодов, ракурсы камеры.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X,LD,LDX,BL,BLX;
+const PAL=U.choose([['255,46,160','46,220,255','255,255,255'],['255,70,40','255,190,40','255,240,220'],['170,80,255','160,255,60','240,255,240'],['60,120,255','255,255,255','120,220,255'],['255,40,90','255,140,220','255,230,250']],'pal',1);
+const BPM=118+Math.floor(U.rng(2)()*14);const BEAT=60/BPM;
+const LEDC=U.pick(['grad','mono','duo'],3);
+const FONT=U.pick([["400","Russo One"],["800","Unbounded"]],4);
+const LASTE=S.lines[S.lines.length-1].e;
+const GX=128,GY=72;   // светодиоды экрана
+const SX=40,SY=290,SW=640,SH=360;   // экран в кадре
+const MODES=S.lines.map((l,i)=>U.isRepeat(l)?'word':U.pick(['word','scroll','letters','word'],10+i));
+const SHOTS=S.lines.map((l,i)=>U.pick(['wide','screen','crowd','screen'],30+i));
+const beat=t=>((t%BEAT)+BEAT)%BEAT/BEAT;            // 0..1 внутри бита
+const kick=t=>Math.exp(-beat(t)*6);                 // удар в начале бита
+function lineAt(t){let r=-1;S.lines.forEach((l,i)=>{if(t>=l.t-.05&&t<l.e+.25)r=i});return r}
+function chorusAt(t){let r=null;S.lines.forEach(l=>{if(U.isRepeat(l)&&t>=l.t&&t<l.e+.2)r=l});return r}
+// ---- экран: рисуем маленькую картинку 128×72 и превращаем в светодиоды ----
+function fitFont(c,s,maxW,maxH){let fs=maxH;c.font=`${FONT[0]} ${fs}px '${FONT[1]}'`;while(c.measureText(s).width>maxW&&fs>8){fs-=1;c.font=`${FONT[0]} ${fs}px '${FONT[1]}'`}return fs}
+function ledFrame(t){const c=LDX;c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,GX,GY);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+ const end=t>LASTE+.3;
+ if(end){const s=(S.title||'♪').toUpperCase();const u=clamp((t-LASTE-.3)/.5);fitFont(c,s,GX-8,30);c.globalAlpha=u;c.fillText(s,GX/2,GY/2-8);c.font="700 11px 'JetBrains Mono'";c.fillText((S.artist||'').slice(0,20),GX/2,GY/2+20);c.globalAlpha=1;return}
+ const i=lineAt(t);
+ if(i<0){// пауза: эквалайзер
+  for(let k=0;k<16;k++){const h=(.2+.8*Math.abs(Math.sin(t*5+k*.8))*kick(t+k*.02))*GY*.8;c.fillRect(k*8+1,GY-h,6,h)}return}
+ const l=S.lines[i],wt=U.wordTimes(l);let wi=0;wt.forEach((w,k)=>{if(t>=w.t-.02)wi=k});const w=wt[wi];const md=MODES[i];
+ if(md=='word'){const u=clamp((t-w.t)/.12);const sc=1.18-.18*ease(u);const s=w.w.toUpperCase();fitFont(c,s,GX-10,52);c.save();c.translate(GX/2,GY/2+2);c.scale(sc,sc);c.fillText(s,0,0);c.restore();
+  // номер слова точками снизу
+  for(let k=0;k<wt.length;k++){c.globalAlpha=k<=wi?1:.25;c.fillRect(GX/2-wt.length*3+k*6,GY-4,4,2)}c.globalAlpha=1}
+ else if(md=='scroll'){const s=U.clean(l.text).toUpperCase();c.font=`${FONT[0]} 34px '${FONT[1]}'`;c.textAlign='left';const tw=c.measureText(s).width;
+  const u=clamp((t-l.t)/Math.max(.5,l.e-l.t));c.fillText(s,GX*.7-u*(tw-GX*.4),GY/2+2);
+  c.fillRect(0,4,GX,2);c.fillRect(0,GY-6,GX,2)}
+ else{const s=w.w.toUpperCase();fitFont(c,s,GX-12,46);const n=Math.max(1,Math.ceil(clamp((t-w.t)/Math.max(.1,(w.e-w.t)*.7))*s.length));const tw=c.measureText(s.slice(0,n)).width;let x=GX/2-tw/2;c.textAlign='left';
+  for(let k=0;k<n;k++){const cw=c.measureText(s[k]).width;if(k==n-1){c.fillRect(x-1,GY/2-20,cw+2,40);c.fillStyle='#000';c.fillText(s[k],x,GY/2+2);c.fillStyle='#fff'}else c.fillText(s[k],x,GY/2+2);x+=cw}}
+}
+function drawLED(t,inv){ledFrame(t);const d=LDX.getImageData(0,0,GX,GY).data;const c=BLX;c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,SW,SH);
+ const dx=SW/GX,dy=SH/GY,hue=t*.4;
+ for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){let v=d[(y*GX+x)*4]/255;if(inv)v=1-v;
+  if(v<.35){c.fillStyle='rgba(255,255,255,.045)';c.fillRect(x*dx+1,y*dy+1,dx-2,dy-2);continue}
+  let col;if(LEDC=='mono')col=PAL[0];else if(LEDC=='duo')col=y<GY/2?PAL[0]:PAL[1];else{const u=(x/GX+hue)%1;col=u<.5?PAL[0]:PAL[1]}
+  c.fillStyle=`rgba(${col},${v})`;c.fillRect(x*dx+.5,y*dy+.5,dx-1,dy-1)}}
+// ---- камера ----
+function camT(t){if(t>LASTE+.3)return{x:360,y:560,z:1.04,r:0};const i=Math.max(0,lineAt(t)>=0?lineAt(t):S.lines.findIndex(l=>l.t>t)-1);const sh=SHOTS[Math.max(0,i)];const side=i%2?1:-1;
+ if(chorusAt(t))return{x:360,y:640,z:.98,r:0};
+ if(sh=='screen')return{x:360+side*8,y:500,z:1.1,r:side*2};if(sh=='crowd')return{x:360,y:760,z:1.12,r:-side*3};return{x:360,y:640,z:1.0,r:side*1.5}}
+const DT=1/200;let TAB=[];
+function build(){let s={...camT(0)},v={x:0,y:0,z:0,r:0};const w={x:4,y:4,z:3.6,r:3};for(let i=0;i<=(S.dur+1)/DT;i++){const g=camT(i*DT);for(const k in w){v[k]+=(w[k]*w[k]*(g[k]-s[k])-2*w[k]*v[k])*DT;s[k]+=v[k]*DT}if(i%2==0)TAB.push({...s})}}
+function cam(t){const f=t/(DT*2),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o}
+// ---- сцена ----
+function beams(c,t,ch,end){c.save();c.globalCompositeOperation='lighter';const n=8;
+ for(let k=0;k<n;k++){const x=60+k*(600/(n-1)),y=178;const sp=ch?2.6:1.1;const a=Math.PI/2+Math.sin(t*sp*.9+k*1.3+(k%2?1:0))*(ch?.75:.45);const L=1250;const wd=ch?.07:.05;
+  const col=end?'255,255,255':PAL[k%2];const al=(ch?.24:.15)*(.6+.4*kick(t+k*.03))*(end?1.4:1);
+  const g=c.createLinearGradient(x,y,x+Math.cos(a)*L,y+Math.sin(a)*L);g.addColorStop(0,`rgba(${col},${al})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.moveTo(x,y);
+  c.lineTo(x+Math.cos(a-wd)*L,y+Math.sin(a-wd)*L);c.lineTo(x+Math.cos(a+wd)*L,y+Math.sin(a+wd)*L);c.closePath();c.fill();
+  c.fillStyle=`rgba(${col},.9)`;c.beginPath();c.arc(x,y,7,0,7);c.fill()}c.restore()}
+function lasers(c,t,u){c.save();c.globalCompositeOperation='lighter';const ox=360,oy=820;for(let k=0;k<14;k++){const a=-Math.PI/2+(k-6.5)*.11+Math.sin(t*3.2)*.5;const L=1400;
+  c.strokeStyle=`rgba(${k%2?'80,255,120':PAL[1]},${.75*u})`;c.lineWidth=2.2;c.shadowColor=`rgb(${PAL[1]})`;c.shadowBlur=8;c.beginPath();c.moveTo(ox,oy);c.lineTo(ox+Math.cos(a)*L,oy+Math.sin(a)*L);c.stroke()}c.restore()}
+function dj(c,t,ch){const b=kick(t);const hx=360+Math.sin(t*Math.PI/BEAT)*6,hy=712+b*10;c.fillStyle='#050308';
+ c.beginPath();c.ellipse(360,860,150,120,0,Math.PI,0);c.fill();   // плечи
+ c.beginPath();c.arc(hx,hy,46,0,7);c.fill();   // голова
+ c.strokeStyle='#050308';c.lineWidth=10;c.beginPath();c.arc(hx,hy-4,54,Math.PI*1.1,Math.PI*1.9);c.stroke();c.fillRect(hx-60,hy-12,18,34);c.fillRect(hx+42,hy-12,18,34);   // наушники
+ c.lineWidth=26;c.lineCap='round';const up=ch?1:0;c.beginPath();c.moveTo(470,800);c.lineTo(lerp(520,540,up),lerp(880,640-b*30,up));c.lineTo(lerp(470,560,up),lerp(905,520-b*40,up));c.stroke();
+ c.beginPath();c.moveTo(250,800);c.lineTo(210,880);c.lineTo(270+Math.sin(t*9)*8,910);c.stroke();c.lineCap='butt'}
+function booth(c,t){c.fillStyle='#0c0a12';c.fillRect(70,880,580,230);c.fillStyle='#16131f';c.fillRect(60,872,600,18);
+ // пульты: светящиеся кнопки
+ for(let k=0;k<2;k++){const x=110+k*330;c.fillStyle='#07060a';c.fillRect(x,850,170,26);for(let q=0;q<8;q++){const on=hash(q+k*9+Math.floor(t/BEAT)*3)>.5;c.fillStyle=on?`rgba(${PAL[q%2]},.95)`:'#222';c.fillRect(x+10+q*20,856,12,10)}}
+ // бегущая строка на передней панели
+ c.save();c.beginPath();c.rect(90,930,540,46);c.clip();c.fillStyle='#000';c.fillRect(90,930,540,46);c.font="700 30px 'JetBrains Mono'";c.fillStyle=`rgb(${PAL[1]})`;c.textBaseline='middle';
+ const s=('  ♪ '+(S.title||'')+(S.artist?' — '+S.artist:'')+'  ★  ').toUpperCase();const tw=c.measureText(s).width;let x=630-((t*140)%tw);for(;x<630;x+=tw)c.fillText(s,x,954);c.restore();
+ c.fillStyle='#000';for(let y=930;y<976;y+=4)c.fillRect(90,y,540,1);
+ c.fillStyle='rgba(255,255,255,.06)';c.fillRect(70,1000,580,3)}
+function crowd(c,t,ch,end){const b=kick(t);c.fillStyle='#020104';
+ for(let k=0;k<11;k++){const x=-20+k*76+hash(k)*30,h=hash(k+5),y=1120+h*60-b*(10+h*12)*(k%2?1:.6);c.beginPath();c.arc(x,y,34+h*8,0,7);c.fill();c.fillRect(x-60,y+20,120,300);
+  const arms=ch||end||hash(k*3+Math.floor(t/BEAT/2))>.6;if(arms){c.strokeStyle='#020104';c.lineWidth=18;c.lineCap='round';const sway=Math.sin(t*Math.PI/BEAT+k)*18;c.beginPath();c.moveTo(x+24,y+30);c.lineTo(x+40+sway,y-110-b*20);c.stroke();
+   if(k%3==0){c.beginPath();c.moveTo(x-24,y+30);c.lineTo(x-44+sway,y-100);c.stroke()}
+   if(k%4==1){c.fillStyle='rgba(255,255,255,.9)';c.fillRect(x+34+sway,y-150-b*20,14,24);c.fillStyle='#020104'}}}c.lineCap='butt'}
+function render(t){
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);const ch=chorusAt(t);const end=t>LASTE+.3;const b=kick(t);
+ X.fillStyle='#050309';X.fillRect(0,0,W,H);
+ const k=cam(t);const shake=ch?(hash(Math.floor(t*30))-.5)*10*b*U.PACE:0;
+ X.save();X.translate(W/2+shake,H/2);X.rotate(k.r*Math.PI/180);X.scale(k.z,k.z);X.translate(-k.x,-k.y);
+ // задник и рама экрана
+ X.fillStyle='#08060d';X.fillRect(-200,0,1120,1400);
+ X.fillStyle='#000';X.fillRect(SX-12,SY-12,SW+24,SH+24);
+ const inv=ch&&beat(t)<.25&&Math.floor(t/BEAT)%2==0;drawLED(t,inv);
+ X.drawImage(BL,SX,SY,SW,SH);
+ X.save();X.globalCompositeOperation='lighter';X.filter='blur(14px)';X.globalAlpha=.75;X.drawImage(BL,SX,SY,SW,SH);X.filter='none';X.globalAlpha=1;X.restore();
+ // свет экрана на дыму
+ const sg=X.createRadialGradient(360,SY+SH/2,100,360,SY+SH/2,620);sg.addColorStop(0,`rgba(${PAL[0]},.16)`);sg.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=sg;X.fillRect(-200,0,1120,1400);
+ // ферма
+ X.fillStyle='#14111a';X.fillRect(-100,160,920,14);X.fillRect(-100,190,920,6);X.strokeStyle='#14111a';X.lineWidth=3;X.beginPath();for(let x=-100;x<820;x+=30){X.moveTo(x,174);X.lineTo(x+15,190);X.lineTo(x+30,174)}X.stroke();
+ beams(X,t,!!ch,end);
+ dj(X,t,!!ch||end);booth(X,t);
+ if(ch){const u=clamp((t-ch.t)/.2)*clamp((ch.e+.2-t)/.2);lasers(X,t,u)}
+ // дым
+ X.save();X.globalCompositeOperation='lighter';for(let q=0;q<6;q++){const x=(hash(q)*900+t*(20+q*6))%1100-200,y=600+hash(q+3)*400;const g=X.createRadialGradient(x,y,10,x,y,300);g.addColorStop(0,`rgba(${PAL[q%2]},.06)`);g.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=g;X.fillRect(x-300,y-300,600,600)}X.restore();
+ crowd(X,t,!!ch,end);
+ X.restore();
+ // стробоскоп на припеве и финале
+ if(ch){const u=t-ch.t;const on=u<.7?Math.floor(u*16)%2==0:beat(t)<.12;if(on){X.fillStyle='rgba(255,255,255,.28)';X.fillRect(0,0,W,H)}}
+ if(end){const u=clamp((t-LASTE-.3)/.25);X.fillStyle=`rgba(255,255,255,${.5*(1-u)})`;X.fillRect(0,0,W,H)}
+ // виньетка
+ const vg=X.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.45,H*.8);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');X.fillStyle=vg;X.fillRect(0,0,W,H);
+ X.font="700 18px 'JetBrains Mono'";X.fillStyle='rgba(255,255,255,.6)';X.textAlign='left';X.fillText(`● LIVE  ${BPM} BPM`,40,180);X.textAlign='right';X.fillText(`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(1).padStart(4,'0')}`,W-40,180)
+}
+U.fonts([`${FONT[0]} 40px '${FONT[1]}'`,"700 18px 'JetBrains Mono'"]).then(()=>{X=U.canvas('c');LD=document.createElement('canvas');LD.width=GX;LD.height=GY;LDX=LD.getContext('2d',{willReadFrequently:true});
+ BL=document.createElement('canvas');BL.width=SW*2;BL.height=SH*2;BLX=BL.getContext('2d');build();render(0);window.READY=1});
+</script></body></html>

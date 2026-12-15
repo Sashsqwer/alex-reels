@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#000}
+canvas{position:absolute;left:0;top:0}
+#src{display:none}
+</style></head><body>
+<canvas id="c"></canvas><img id="src">
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Экран", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "🟢 Люминофор"], ["1", "🟠 Янтарь"], ["2", "🌈 Цвет"], ["3", "🔵 DOS"]], "cap": 1, "sw": {"0": "#5aff8c", "1": "#ffb03c", "2": "#ff6ad5", "3": "#0016a8"}}, {"k": "ramp", "name": "Символы", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", ". : = + #"], ["1", "буквы и цифры"], ["2", "░▒▓█ блоки"], ["3", "· • ○ ● точки"]]}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script src="clips.js"></script>
+<script>
+// 🔣 ASCII: видео собрано из символов, как на старом мониторе. Спетое слово «пробивает» картинку буквами строки, внизу — консоль.
+// Припев — экран наоборот (светлый фон). От названия песни: цвет люминофора (зелёный/янтарный/цветной/синий), набор символов, шрифт сетки.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X;
+const COLS=60,ROWS=58,CW=W/COLS,CH=1100/ROWS;   // сетка; низ — консоль
+const MODE=U.choose([{bg:'#020a04',fg:[90,255,140],hi:'#eaffef',name:'phos'},{bg:'#0d0600',fg:[255,176,60],hi:'#fff3dc',name:'amber'},{bg:'#03030a',fg:null,hi:'#ffffff',name:'color'},{bg:'#0016a8',fg:[200,215,255],hi:'#ffffff',name:'dos'}],'pal',1);
+const RAMP=U.choose([' .`:-=+*cs#%@',' .,:;irsXA253hMHGS#9B&@',' ░▒▓█',' ·•○◎●'],'ramp',2);
+const LASTE=S.lines[S.lines.length-1].e;
+const SH=[];S.lines.forEach((l,i)=>{const t0=i?l.t-.05:0,t1=S.lines[i+1]?S.lines[i+1].t-.05:LASTE+.3;SH.push({t0,t1,d:clipFor(l.text,i),l})});SH.push({t0:LASTE+.3,t1:S.dur+1,d:SH[0].d,l:null});
+const off=document.createElement('canvas');off.width=COLS;off.height=ROWS;const O=off.getContext('2d',{willReadFrequently:true});
+const msk=document.createElement('canvas');msk.width=COLS*4;msk.height=ROWS*4;const MK=msk.getContext('2d',{willReadFrequently:true});
+const img=document.getElementById('src');let curSrc='';
+const SCR='#@%&*+=-:<>/\\|01';
+function maskFor(word,big){// слово крупно на маске (4 точки на клетку) → какие клетки внутри букв
+ MK.clearRect(0,0,msk.width,msk.height);if(!word)return null;MK.fillStyle='#fff';MK.textAlign='center';MK.textBaseline='middle';
+ const ws=big?word.split(/\s+/).slice(0,3):[word];const lines=ws.length;const SX=.62;let s=999;   // буквы сжаты по ширине — крупнее и читаются в сетке
+ MK.font=`800 100px 'JetBrains Mono'`;for(const w of ws)s=Math.min(s,100*(msk.width*.94)/Math.max(1,MK.measureText(w).width*SX));
+ const sy=CW/CH;s=Math.min(s,(msk.height*.62)/lines/sy/.8);MK.save();MK.scale(SX,sy);MK.font=`800 ${s}px 'JetBrains Mono'`;
+ ws.forEach((w,k)=>MK.fillText(w,msk.width/2/SX,(msk.height*.42+(k-(lines-1)/2)*s*sy*.85)/sy));MK.restore();
+ const d=MK.getImageData(0,0,msk.width,msk.height).data;const m=new Uint8Array(COLS*ROWS);
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){let a=0;for(let y=0;y<4;y++)for(let x=0;x<4;x++)a+=d[((r*4+y)*msk.width+c*4+x)*4+3];m[r*COLS+c]=a>16*110?1:0}
+ return m}
+const MCACHE={};
+async function render(t){
+ const sh=SH.find(s=>t>=s.t0&&t<s.t1)||SH[SH.length-1];const fi=clipFrame(sh.d,t-sh.t0);const src='clips/'+sh.d+'/'+String(fi).padStart(4,'0')+'.jpg';
+ if(curSrc!==src){img.src=src;curSrc=src;try{await img.decode()}catch(e){}}
+ // кадр → сетка яркостей (обрезка по центру под пропорции сетки)
+ const ar=(COLS*CW)/(ROWS*CH),iw=img.naturalWidth||720,ih=img.naturalHeight||1280;let sw=iw,shh=iw/ar;if(shh>ih){shh=ih;sw=ih*ar}
+ O.drawImage(img,(iw-sw)/2,(ih-shh)/2,sw,shh,0,0,COLS,ROWS);let px;try{px=O.getImageData(0,0,COLS,ROWS).data}catch(e){px=new Uint8ClampedArray(COLS*ROWS*4)}
+ const L=sh.l&&t>=sh.l.t&&t<sh.l.e+.25?sh.l:null;const inv=L&&U.isRepeat(L)&&t-L.t<.5;
+ // какое слово спето сейчас
+ let word='';if(L){for(const w of U.wordTimes(L))if(t>=w.t-.05)word=w.w.toUpperCase()}
+ const end=t>LASTE+.3;if(end)word=(S.title||'').toUpperCase();
+ const key=(end?'E:':'')+word;if(!(key in MCACHE))MCACHE[key]=maskFor(word,end);const m=MCACHE[key];
+ const lineTxt=L?U.clean(L.text).toUpperCase().replace(/\s+/g,'·'):(S.title||'').toUpperCase();
+ const cut=t-sh.t0;const scr=cut<.2;
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);X.fillStyle=inv?(MODE.fg?`rgb(${MODE.fg})`:'#eee'):MODE.bg;X.fillRect(0,0,W,H);
+ X.font=`800 ${Math.round(CH*.95)}px 'JetBrains Mono'`;X.textAlign='center';X.textBaseline='middle';
+ const R2=RAMP.length-1;let k=0;
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const i=(r*COLS+c)*4;const R=px[i],G=px[i+1],B=px[i+2];let v=(R*.3+G*.59+B*.11)/255;v=clamp((v-.08)*1.25);
+  const x=c*CW+CW/2,y=40+r*CH+CH/2;
+  if(m&&m[r*COLS+c]){X.fillStyle=MODE.fg?`rgba(${MODE.fg},${inv?.9:.42})`:'rgba(255,255,255,.4)';X.fillRect(c*CW,40+r*CH,CW+.5,CH+.5);X.fillStyle=inv?MODE.bg:MODE.hi;X.fillText(lineTxt[(k++)%Math.max(1,lineTxt.length)]||'#',x,y);continue}
+  if(m){let near=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const rr=r+dy,cc=c+dx;if(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&m[rr*COLS+cc])near=1}if(near)continue}   // тёмная обводка вокруг букв
+  if(m)v*=.55;
+  let ch=RAMP[Math.round(v*R2)];if(scr&&hash(c*7+r*13+Math.floor(t*30))<.5)ch=SCR[Math.floor(hash(c+r*3+t*99)*SCR.length)];if(ch===' ')continue;
+  if(MODE.fg){const a=.25+v*.75;X.fillStyle=inv?`rgba(0,0,0,${a})`:`rgba(${MODE.fg[0]},${MODE.fg[1]},${MODE.fg[2]},${a})`}else X.fillStyle=inv?`rgb(${255-R},${255-G},${255-B})`:`rgb(${Math.min(255,R*1.3)},${Math.min(255,G*1.3)},${Math.min(255,B*1.3)})`;
+  X.fillText(ch,x,y)}
+ // консоль внизу
+ const cy=1160;X.fillStyle=inv?MODE.bg:'rgba(0,0,0,.55)';X.fillRect(0,cy-30,W,H-cy+30);X.textAlign='left';X.font="800 30px 'JetBrains Mono'";
+ const fg=MODE.fg?`rgb(${MODE.fg})`:'#fff';X.fillStyle=fg;
+ const typed=L?U.typ(U.clean(L.text).toLowerCase(),L.t,Math.max(L.t+.3,L.e-.2),t):(end?'exit 0':'');let s='> '+typed;if(s.length>36)s='…'+s.slice(-35);
+ X.fillText(s,30,cy+32);const tw=X.measureText(s).width;if(Math.floor(t*2.5)%2||L&&t<L.e)X.fillRect(34+tw,cy+14,16,30);
+ X.font="500 18px 'JetBrains Mono'";X.fillStyle=MODE.fg?`rgba(${MODE.fg},.6)`:'#888';X.fillText(`${COLS}x${ROWS} · ${MODE.name} · ${(S.artist||'').toLowerCase().slice(0,24)} · ${t.toFixed(2)}s`,30,cy+80);
+ // строки развёртки и виньетка
+ X.fillStyle='rgba(0,0,0,.18)';for(let y=0;y<H;y+=4)X.fillRect(0,y,W,1.5);
+ const vg=X.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');X.fillStyle=vg;X.fillRect(0,0,W,H);
+}
+U.fonts(["800 30px 'JetBrains Mono'","500 18px 'JetBrains Mono'"]).then(()=>{X=U.canvas('c');return render(0)}).then(()=>{window.READY=1});
+</script></body></html>

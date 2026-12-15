@@ -1,0 +1,147 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Russo+One&family=Marck+Script&family=Unbounded:wght@700&family=Oswald:wght@600&family=JetBrains+Mono:wght@700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#05040a}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c"></canvas>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Небо", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Фиолетовая ночь"], ["1", "Синяя"], ["2", "Бордовая"], ["3", "Изумрудная"]], "cap": 1, "sw": {"0": "#1d0f2e", "1": "#0c2236", "2": "#2a0d1a", "3": "#0b2a26"}}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🌃 Вывески: ночная улица, каждая строка песни — неоновая вывеска на своём доме. Буквы загораются по очереди, спетое слово трещит и искрит,
+// камера едет вдоль улицы от вывески к вывеске, мокрый асфальт отражает свет. Припев — вся улица вспыхивает разом. Финал — вывеска с названием песни.
+// От названия песни (U.rng): цвета неона, шрифты вывесок, рамки, высота домов, дождь, небо.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X,L,LX;
+const R=U.rng(15);
+const NEON=U.shuffle(['#ff3b8d','#2ee6ff','#ffb020','#9dff3a','#b26bff','#ff4a3a','#ff7ad9','#5cf2c4'],1);
+const FONTS=U.shuffle(["Lobster","Russo One","Marck Script","Unbounded","Oswald"],2);
+const FW={"Lobster":"400","Russo One":"400","Marck Script":"400","Unbounded":"700","Oswald":"600"};
+const SKY=U.choose([['#0a0820','#1d0f2e'],['#040b18','#0c2236'],['#0b0610','#2a0d1a'],['#03100f','#0b2a26']],'pal',3);
+const RAIN=R()<.6;
+const GY=900,STEP=800;   // земля (мир) и шаг между вывесками
+const LASTE=S.lines[S.lines.length-1].e;
+const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)).join(',');
+// ---- вывески ----
+let SIGNS=[];
+function layout(){
+ SIGNS=S.lines.map((l,i)=>{const r=U.rng(100+i);const font=FONTS[i%FONTS.length];const col=NEON[i%NEON.length],col2=NEON[(i+3)%NEON.length];
+  const wt=U.wordTimes(l);const frame=U.pick(['box','box','pill','under','arrow'],200+i);
+  const sx=i*STEP,sy=430+(r()-.5)*170;
+  // строки вывески: слова по ширине ≤ 540, не больше 3 строк
+  let fs=84,rows;for(;fs>=30;fs-=4){X.font=`${FW[font]} ${fs}px '${font}'`;rows=[[]];let w0=0;const sp=X.measureText(' ').width;let ok=true;
+   for(const w of wt){const ww=X.measureText(w.w).width;if(ww>540){ok=false;break}if(rows[rows.length-1].length&&w0+sp+ww>540){rows.push([]);w0=0}w0+=(rows[rows.length-1].length?sp:0)+ww;rows[rows.length-1].push(w)}
+   if(ok&&rows.length<=3)break}
+  X.font=`${FW[font]} ${fs}px '${font}'`;const sp=X.measureText(' ').width;const lh=fs*1.12;const chars=[];let maxw=0;
+  rows.forEach((row,ri)=>{const rw=row.reduce((a,w,k)=>a+X.measureText(w.w).width+(k?sp:0),0);maxw=Math.max(maxw,rw);let x=-rw/2;const y=(ri-(rows.length-1)/2)*lh;
+   row.forEach((w,k)=>{if(k)x+=sp;const wi=wt.indexOf(w);for(let j=0;j<w.w.length;j++){const ch=w.w[j];const cw=X.measureText(ch).width;chars.push({ch,x:x+cw/2,y,t:w.t+(w.e-w.t)*j/w.w.length,wi});x+=cw}})});
+  const bw=maxw+90,bh=rows.length*lh+60;
+  const broken=Math.floor(r()*chars.length);   // одна «уставшая» буква мигает
+  return{l,i,font,fs,col,col2,frame,sx,sy,chars,wt,bw,bh,broken,rep:U.isRepeat(l),ad:U.paren(l.text),wall:U.pick(['#1a0d10','#0e121c','#15110e','#0c1512','#170e1c'],300+i),top:-60-r()*260,win:r()}});
+}
+// ---- камера: от вывески к вывеске (пружина, таблица заранее) ----
+function camT(t){if(t>LASTE+.2)return{x:SIGNS.length*STEP,y:520,z:.9};let i=0;SIGNS.forEach((s,k)=>{if(t>=s.l.t-.55)i=k});const s=SIGNS[i];const u=clamp((t-s.l.t)/Math.max(.5,s.l.e-s.l.t));
+ return{x:s.sx+(u-.5)*60,y:s.sy+70,z:s.rep?.78:1.12+.1*u}}
+const DT=1/200;let TAB=[];
+function build(){let s={...camT(0)},v={x:0,y:0,z:0};const w={x:5.2,y:4,z:4.5};for(let i=0;i<=(S.dur+1)/DT;i++){const g=camT(i*DT);for(const k in w){v[k]+=(w[k]*w[k]*(g[k]-s[k])-2*w[k]*v[k])*DT;s[k]+=v[k]*DT}if(i%2==0)TAB.push({...s})}}
+function cam(t){const f=t/(DT*2),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o}
+// ---- рисование ----
+function glowText(c,ch,x,y,col,a,core){if(a<=0)return;c.globalAlpha=a;c.shadowColor=col;c.shadowBlur=28;c.fillStyle=col;c.fillText(ch,x,y);c.shadowBlur=10;c.fillText(ch,x,y);
+ c.shadowBlur=0;c.globalAlpha=a*core;c.fillStyle='#fff8f0';c.fillText(ch,x,y);c.globalAlpha=1}
+function tube(c,path,col,a,wd=5){if(a<=0){c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=wd;path();c.stroke();return}
+ c.globalAlpha=a;c.strokeStyle=col;c.lineWidth=wd;c.shadowColor=col;c.shadowBlur=24;path();c.stroke();c.shadowBlur=0;c.strokeStyle='rgba(255,250,240,.8)';c.lineWidth=wd*.35;path();c.stroke();c.globalAlpha=1}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function flick(seed,t,rate=40){return hash(Math.floor(t*rate)*1.7+seed)}
+function sign(c,s,t,flash){const on=t>=s.l.t-.05;const past=t>s.l.e+.3;
+ const bx=s.sx-s.bw/2,by=s.sy-s.bh/2;
+ // свет вывески на стене
+ const lu=flash?1:clamp((t-s.l.t)/.4)*(past?.7:1);if(lu>0){const gr=c.createRadialGradient(s.sx,s.sy,40,s.sx,s.sy,s.bw*.9);gr.addColorStop(0,`rgba(${rgb(s.col)},${.32*lu})`);gr.addColorStop(1,`rgba(${rgb(s.col)},0)`);c.fillStyle=gr;c.fillRect(s.sx-s.bw*1.2,s.sy-s.bw,s.bw*2.4,s.bw*2)}
+ // кронштейны и тёмная подложка
+ c.fillStyle='#0b0a0e';c.fillRect(bx+30,by-26,10,30);c.fillRect(bx+s.bw-40,by-26,10,30);
+ c.fillStyle='rgba(6,5,10,.72)';rr(c,bx,by,s.bw,s.bh,s.frame=='pill'?s.bh/2:14);c.fill();
+ // рамка зажигается рывками
+ const fu=clamp((t-s.l.t+.05)/.35);let fa=fu>=1?1:(fu>0&&flick(s.i*13,t,24)>.45?fu:0);if(past)fa*=.8;if(flash)fa=1;
+ const pad=12;
+ if(s.frame=='box'||s.frame=='pill')tube(c,()=>{rr(c,bx+pad,by+pad,s.bw-pad*2,s.bh-pad*2,s.frame=='pill'?(s.bh-pad*2)/2:10)},s.col2,fa);
+ else if(s.frame=='under')tube(c,()=>{c.beginPath();c.moveTo(bx+30,by+s.bh-16);c.lineTo(bx+s.bw-30,by+s.bh-16)},s.col2,fa,6);
+ else tube(c,()=>{c.beginPath();const y=by+s.bh-14;c.moveTo(bx+30,y);c.lineTo(bx+s.bw-50,y);c.lineTo(bx+s.bw-74,y-20);c.moveTo(bx+s.bw-50,y);c.lineTo(bx+s.bw-74,y+20)},s.col2,fa,6);
+ // буквы
+ c.font=`${FW[s.font]} ${s.fs}px '${s.font}'`;c.textAlign='center';c.textBaseline='middle';
+ let curW=-1;s.wt.forEach((w,k)=>{if(t>=w.t&&t<w.e+.12)curW=k});
+ s.chars.forEach((q,k)=>{const x=s.sx+q.x,y=s.sy+q.y;
+  let a=clamp((t-q.t)/.07);if(a>0&&a<1)a=flick(k+s.i*7,t,60)>.4?1:.15;
+  if(a>0&&q.wi===curW)a=flick(k*3+s.i,t,45)>.22?1:.25;   // спетое слово трещит
+  if(past){a*=.82;if(k===s.broken&&flick(s.i*31,t,8)>.7)a=.12}
+  if(flash)a=1;
+  c.globalAlpha=1;c.fillStyle='rgba(255,255,255,.08)';c.fillText(q.ch,x,y);   // незажжённая трубка
+  glowText(c,q.ch,x,y,s.col,a,q.wi===curW?.85:.55)});
+ // искры с трещащего слова
+ if(curW>=0){const w=s.chars.filter(q=>q.wi===curW);if(w.length){c.fillStyle='#fff6d0';for(let p=0;p<26;p++){const life=.55,ph=((t+hash(p*3.3+s.i)*life)%life)/life;const q=w[Math.floor(hash(p+Math.floor((t+hash(p*3.3+s.i)*life)/life)*7)*w.length)];
+   const x=s.sx+q.x+(hash(p+11)-.5)*60*ph,y=s.sy+q.y+s.fs*.3+ph*ph*160;c.globalAlpha=(1-ph);c.beginPath();c.arc(x,y,2.4*(1-ph)+.6,0,7);c.fill()}c.globalAlpha=1}}
+ // приписка из скобок — маленькая вывеска под большой
+ if(s.ad){const a=flash?1:clamp((t-s.l.e+.4)/.1)*(past?.8:1);c.font="400 44px 'Marck Script'";const tx=`(${s.ad})`;const yy=by+s.bh+48;
+  c.globalAlpha=1;c.fillStyle='rgba(255,255,255,.07)';c.fillText(tx,s.sx+s.bw*.22,yy);glowText(c,tx,s.sx+s.bw*.22,yy,s.col2,a,.5)}
+ c.textBaseline='alphabetic'}
+function lamp(c,x,t,i){const top=GY-560;c.fillStyle='#0a090d';c.fillRect(x-5,top,10,560);c.fillRect(x-5,top,70,8);
+ const lx=x+60,ly=top+14;const g=c.createRadialGradient(lx,ly,4,lx,ly,170);g.addColorStop(0,'rgba(255,214,150,.55)');g.addColorStop(1,'rgba(255,214,150,0)');c.fillStyle=g;c.fillRect(lx-170,ly-170,340,340);
+ c.fillStyle='rgba(255,214,150,.07)';c.beginPath();c.moveTo(lx-14,ly);c.lineTo(lx+14,ly);c.lineTo(lx+150,GY);c.lineTo(lx-150,GY);c.closePath();c.fill();c.fillStyle='#ffe2b0';c.fillRect(lx-14,ly-2,28,8)}
+function building(c,s,t){const x0=s.sx-STEP/2,x1=s.sx+STEP/2;
+ c.fillStyle=s.wall;c.fillRect(x0,s.top,STEP,GY-s.top);
+ // кирпич
+ c.strokeStyle='rgba(0,0,0,.28)';c.lineWidth=2;c.beginPath();for(let y=s.top+20;y<GY;y+=24){c.moveTo(x0,y);c.lineTo(x1,y)}c.stroke();
+ c.beginPath();for(let y=s.top+20,r=0;y<GY;y+=24,r++)for(let x=x0+(r%2?0:26);x<x1;x+=52){c.moveTo(x,y);c.lineTo(x,y+24)}c.strokeStyle='rgba(0,0,0,.16)';c.stroke();
+ // окна наверху
+ for(let k=0;k<3;k++){const wx=x0+120+k*200,wy=s.top+50;if(wy+150>s.sy-s.bh/2-40)break;const lit=hash(s.i*5+k+s.win)>.45,tv=hash(s.i*9+k)>.75;c.fillStyle=lit?(tv?'#6fa8ff':'#ffb35a'):'#07080d';c.globalAlpha=lit?(tv?.3+.15*flick(k+s.i,t,6):.42):1;c.fillRect(wx,wy,110,150);c.globalAlpha=1;
+  c.fillStyle='#0b0a0e';c.fillRect(wx+52,wy,6,150);c.fillRect(wx,wy+70,110,6)}
+ // витрина и дверь внизу
+ const gw=hash(s.i+.3)>.5;const g=c.createLinearGradient(0,GY-230,0,GY);g.addColorStop(0,gw?'rgba(255,190,120,.35)':'rgba(120,200,255,.25)');g.addColorStop(1,'rgba(0,0,0,.2)');
+ c.fillStyle='#08070b';c.fillRect(x0+90,GY-240,STEP-300,240);c.fillStyle=g;c.fillRect(x0+100,GY-230,STEP-320,230);c.fillStyle='#08070b';c.fillRect(x1-180,GY-250,100,250);
+ // фонарь у края дома
+ lamp(c,x1-60,t,s.i);
+ // водосток между домами
+ c.fillStyle='#0c0b10';c.fillRect(x1-8,s.top,16,GY-s.top)}
+function render(t){
+ const k=cam(t);const z=k.z;
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);
+ const g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,SKY[0]);g.addColorStop(.6,SKY[1]);g.addColorStop(1,'#050409');X.fillStyle=g;X.fillRect(0,0,W,H);
+ // дальние дома (параллакс)
+ X.fillStyle='rgba(0,0,0,.55)';for(let b=-6;b<40;b++){const bx=b*170-k.x*.35*z+W/2,bh=260+hash(b*2.1)*420;if(bx<-200||bx>W+40)continue;const top=(GY-k.y)*z+H*.5-bh*z-200*z;X.fillRect(bx,top,160,H);
+  X.fillStyle='rgba(255,210,140,.35)';for(let q=0;q<12;q++)if(hash(b*13+q)>.6)X.fillRect(bx+12+(q%4)*36,top+20+Math.floor(q/4)*40,12,16);X.fillStyle='rgba(0,0,0,.55)'}
+ const fl=[];SIGNS.forEach(s=>{if(s.rep&&t>=s.l.t&&t<s.l.t+.9)fl.push(Math.floor((t-s.l.t)*12)%2==0)});const flash=fl.length?fl[0]:false;const chorus=fl.length>0;
+ // слой мира: дома + вывески (в отдельный холст, чтобы отразить на асфальте)
+ LX.setTransform(U.DPR,0,0,U.DPR,0,0);LX.clearRect(0,0,W,H);LX.save();LX.translate(W/2,H*.5);LX.scale(z,z);LX.translate(-k.x,-k.y);
+ const vis=s=>Math.abs(s.sx-k.x)*z<W/2+STEP*z;
+ SIGNS.forEach(s=>{if(vis(s))building(LX,s,t)});
+ const FS={sx:SIGNS.length*STEP,top:-200,wall:'#120f18',i:99,win:.2,sy:470,bh:300};if(Math.abs(FS.sx-k.x)*z<W/2+STEP*z)building(LX,FS,t);
+ SIGNS.forEach(s=>{if(vis(s))sign(LX,s,t,chorus&&flash)});
+ // финал: вывеска с названием
+ if(t>LASTE)final(LX,t);
+ LX.restore();
+ const gy=(GY-k.y)*z+H*.5;   // линия земли на экране
+ X.drawImage(L,0,0,W,H);
+ // мокрый асфальт: отражение полосами с рябью
+ X.fillStyle='#07060b';X.fillRect(0,gy,W,H-gy);
+ for(let y=gy;y<H;y+=5){const sy=2*gy-y;if(sy<0)break;const d=(y-gy)/(H-gy+1);const dx=Math.sin(y*.09+t*5)*(2+d*10);X.globalAlpha=.6*(1-d*.7);X.drawImage(L,0,sy*U.DPR,W*U.DPR,5*U.DPR,dx,y,W,5)}
+ X.globalAlpha=1;const sg=X.createLinearGradient(0,gy,0,gy+40);sg.addColorStop(0,'rgba(0,0,0,.6)');sg.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=sg;X.fillRect(0,gy,W,40);
+ X.fillStyle='#16141c';X.fillRect(0,gy-4,W,6);
+ // дождь
+ if(RAIN){X.strokeStyle='rgba(200,210,255,.22)';X.lineWidth=1.4;X.beginPath();for(let q=0;q<140;q++){const sp=1300+hash(q)*700;const x=(hash(q*1.7)*W*1.2+(t*sp*.12))%(W*1.2)-W*.1;const y=(hash(q*2.3)*H+t*sp)%(H+80)-40;X.moveTo(x,y);X.lineTo(x-6,y+34)}X.stroke()}
+ // вспышка припева
+ if(chorus&&flash){X.fillStyle='rgba(255,255,255,.08)';X.fillRect(0,0,W,H)}
+ // виньетка
+ const vg=X.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.45,H*.8);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.6)');X.fillStyle=vg;X.fillRect(0,0,W,H);
+ // табличка улицы
+ X.font="700 18px 'JetBrains Mono'";X.fillStyle='rgba(255,255,255,.55)';X.textAlign='left';X.fillText('УЛ. '+(U.longest(S.title)||'НОЧНАЯ').toUpperCase().slice(0,18)+', '+(Math.min(SIGNS.length,Math.max(1,Math.round(k.x/STEP)+1))),40,180)
+}
+function final(c,t){const u=t-LASTE-.3;if(u<0)return;const sx=SIGNS.length*STEP,sy=470;const tt=(S.title||'').toUpperCase();let fs=96;c.font=`400 ${fs}px 'Russo One'`;while(c.measureText(tt).width>560&&fs>40){fs-=6;c.font=`400 ${fs}px 'Russo One'`}
+ const tw=c.measureText(tt).width;c.fillStyle='rgba(6,5,10,.8)';rr(c,sx-tw/2-50,sy-fs-40,tw+100,fs+150,16);c.fill();
+ tube(c,()=>{rr(c,sx-tw/2-38,sy-fs-28,tw+76,fs+126,12)},NEON[0],u>.2?1:(flick(5,t,24)>.5?1:0));
+ c.textAlign='center';c.textBaseline='middle';let x=sx-tw/2;for(let k=0;k<tt.length;k++){const cw=c.measureText(tt[k]).width;const a=clamp((u-k*.04)/.05);c.fillStyle='rgba(255,255,255,.08)';c.fillText(tt[k],x+cw/2,sy-fs*.45);glowText(c,tt[k],x+cw/2,sy-fs*.45,NEON[1],a,.6);x+=cw}
+ c.font="400 46px 'Marck Script'";glowText(c,S.artist||'',sx,sy+50,NEON[2],clamp((u-.5)/.3),.5);c.textBaseline='alphabetic'}
+U.fonts(FONTS.map(f=>`${FW[f]} 60px '${f}'`).concat(["700 18px 'JetBrains Mono'"])).then(()=>{X=U.canvas('c');L=document.createElement('canvas');L.width=Math.round(W*U.DPR);L.height=Math.round(H*U.DPR);LX=L.getContext('2d');
+ layout();build();render(0);window.READY=1});
+</script></body></html>

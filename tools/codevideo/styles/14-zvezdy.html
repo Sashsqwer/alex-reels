@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500;1,700&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#04060f}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c"></canvas>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Небо", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Синее с золотом"], ["1", "Фиолетовое"], ["2", "Ледяное"], ["3", "Изумрудное"]], "cap": 1, "sw": {"0": "#ffd678", "1": "#ff78c8", "2": "#78e6ff", "3": "#8cffc8"}}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// ✨ Созвездия: каждое спетое слово — звезда с подписью, линии собирают строку в созвездие; камера плывёт по карте неба от созвездия к созвездию.
+// Припев — метеоры. Финал — вся карта и название. От названия песни: небо (цвета), Млечный путь, путь камеры, формы созвездий.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X;const R=U.rng(14);
+const PAL=U.choose([{a:'#050a1f',b:'#10224d',st:'255,236,190',ln:'255,214,120',tx:'#ffe7b0'},{a:'#0b0418',b:'#2a0f45',st:'255,220,245',ln:'255,120,200',tx:'#ffd6f0'},
+ {a:'#020406',b:'#0c1a22',st:'220,250,255',ln:'120,230,255',tx:'#d8fbff'},{a:'#04100e',b:'#0d2e2a',st:'230,255,240',ln:'140,255,200',tx:'#ddfff0'}],'pal',1);
+const MW=R()*Math.PI;   // наклон Млечного пути
+const LASTE=S.lines[S.lines.length-1].e;
+// созвездия на карте: путь змейкой, у каждого своя форма
+const FLIP=R()>.5?1:-1;
+const CON=S.lines.map((l,i)=>{const r=U.rng(200+i);const cx=((i%3)-1)*720*FLIP+(r()-.5)*160,cy=Math.floor(i/3)*820+(i%3==1?410:0)+(r()-.5)*140;
+ const ws=U.wordTimes(l).slice(0,9);let x=cx-180+r()*60,y=cy-260+r()*80,dir=r()*Math.PI*2;const stars=[];
+ ws.forEach((w,k)=>{if(k){dir+=(r()-.5)*2.2;const d=120+r()*90;x+=Math.cos(dir)*d;y+=Math.sin(dir)*d*1.1+70}
+  if(Math.hypot(x-cx,y-cy)>360){dir+=Math.PI*.8;x=lerp(x,cx,.35);y=lerp(y,cy,.35)}stars.push({x,y,w:w.w,t:w.t,e:w.e,m:3+Math.min(7,w.w.length)*.9})});
+ const minx=Math.min(...stars.map(s=>s.x)),maxx=Math.max(...stars.map(s=>s.x)),miny=Math.min(...stars.map(s=>s.y)),maxy=Math.max(...stars.map(s=>s.y));
+ return{l,stars,cx:(minx+maxx)/2,cy:(miny+maxy)/2,span:Math.max(maxx-minx+260,(maxy-miny+300)*W/H),name:U.longest(l.text),ra:`${Math.floor(r()*24)}h ${String(Math.floor(r()*60)).padStart(2,'0')}m`,dec:`${r()>.5?'+':'−'}${Math.floor(r()*80)}°`,rep:U.isRepeat(l)}});
+const BX={x0:Math.min(...CON.map(c=>c.cx))-500,x1:Math.max(...CON.map(c=>c.cx))+500,y0:Math.min(...CON.map(c=>c.cy))-700,y1:Math.max(...CON.map(c=>c.cy))+700};
+const BG=[...Array(1400)].map((_,k)=>({x:lerp(BX.x0,BX.x1,hash(k*1.3)),y:lerp(BX.y0,BX.y1,hash(k*2.7+5)),m:Math.pow(hash(k*3.1+1),6)*2.6+.5,tw:hash(k+9)*6}));
+// камера: к созвездию к началу строки, плавно; финал — вся карта
+const allS=Math.max(BX.x1-BX.x0-800,(BX.y1-BX.y0-1000)*W/H);
+function camT(t){if(t>LASTE+.3)return{x:(BX.x0+BX.x1)/2,y:(BX.y0+BX.y1)/2,z:W/allS*.9,r:0};
+ let i=0;CON.forEach((c,k)=>{if(t>=c.l.t-.45)i=k});const c=CON[i];return{x:c.cx,y:c.cy+40,z:Math.min(1.25,W/c.span),r:(i%2?1:-1)*4}}
+const DT=1/200;let TAB=[];
+function build(){let s={...camT(0)},v={x:0,y:0,z:0,r:0};const w={x:6.5,y:6.5,z:5.5,r:3.5};for(let i=0;i<=(S.dur+1)/DT;i++){const g=camT(i*DT);for(const k in w){v[k]+=(w[k]*w[k]*(g[k]-s[k])-2*w[k]*v[k])*DT;s[k]+=v[k]*DT}if(i%2==0)TAB.push({...s})}}
+function cam(t){const f=t/(DT*2),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o}
+function star(x,y,m,a,flare){X.fillStyle=`rgba(${PAL.st},${a})`;X.beginPath();X.arc(x,y,m,0,7);X.fill();
+ const g=X.createRadialGradient(x,y,0,x,y,m*6);g.addColorStop(0,`rgba(${PAL.st},${.35*a})`);g.addColorStop(1,`rgba(${PAL.st},0)`);X.fillStyle=g;X.beginPath();X.arc(x,y,m*6,0,7);X.fill();
+ if(flare>0){X.strokeStyle=`rgba(${PAL.st},${flare*a})`;X.lineWidth=1.5;const L=m*10*flare;X.beginPath();X.moveTo(x-L,y);X.lineTo(x+L,y);X.moveTo(x,y-L);X.lineTo(x,y+L);X.stroke()}}
+function render(t){
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);const g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,PAL.b);g.addColorStop(1,PAL.a);X.fillStyle=g;X.fillRect(0,0,W,H);
+ const k=cam(t);X.save();X.translate(W/2,H*.47);X.rotate(k.r*Math.PI/180);X.scale(k.z,k.z);X.translate(-k.x,-k.y);
+ // Млечный путь
+ X.save();X.translate(k.x,k.y);X.rotate(MW);const mg=X.createLinearGradient(0,-500,0,500);mg.addColorStop(0,'rgba(255,255,255,0)');mg.addColorStop(.5,`rgba(${PAL.st},.08)`);mg.addColorStop(1,'rgba(255,255,255,0)');X.fillStyle=mg;X.fillRect(-4000,-500,8000,1000);X.restore();
+ const vis=(x,y,pad=80)=>{const dx=(x-k.x)*k.z,dy=(y-k.y)*k.z;return Math.abs(dx)<W*.75+pad&&Math.abs(dy)<H*.6+pad};
+ for(const s of BG){if(!vis(s.x,s.y))continue;const a=.35+.65*Math.abs(Math.sin(t*1.3+s.tw));X.fillStyle=`rgba(${PAL.st},${a*.8})`;X.fillRect(s.x,s.y,s.m/k.z*1.2,s.m/k.z*1.2)}
+ const end=t>LASTE+.3;
+ CON.forEach((c,ci)=>{if(t<c.l.t-.2)return;const past=t>c.l.e+.4;const fade=end?1:past?.45:1;
+  // линии: тянутся от звезды к звезде, пока поётся слово
+  X.lineWidth=2.2/k.z;X.strokeStyle=`rgba(${PAL.ln},${.75*fade})`;X.beginPath();
+  c.stars.forEach((s,j)=>{if(!j)return;const p=c.stars[j-1];const u=clamp((t-s.t+.15)/.3);if(u<=0)return;X.moveTo(p.x,p.y);X.lineTo(lerp(p.x,s.x,ease(u)),lerp(p.y,s.y,ease(u)))});X.stroke();
+  c.stars.forEach((s,j)=>{const u=clamp((t-s.t+.05)/.2);if(u<=0)return;const fl=clamp(1-(t-s.t)/.6);star(s.x,s.y,s.m*(1+fl*.6),fade*u,fl);
+   X.font=`italic 700 ${Math.round(30/Math.max(.6,Math.min(1.2,k.z)))}px 'Cormorant Garamond'`;X.fillStyle=PAL.tx;X.globalAlpha=fade*u*(end?.7:1);X.textAlign='left';X.fillText(s.w,s.x+s.m+12,s.y-10);X.globalAlpha=1});
+  // имя созвездия
+  const nu=clamp((t-c.l.t-.2)/.5)*fade;if(nu>0){X.globalAlpha=nu;X.textAlign='center';X.fillStyle=PAL.tx;X.font=`600 ${Math.round(20/Math.min(1.2,k.z))}px 'JetBrains Mono'`;X.fillText(`RA ${c.ra} · DEC ${c.dec}`,c.cx,c.cy+260);
+   X.font=`italic 500 ${Math.round(44/Math.min(1.2,k.z))}px 'Cormorant Garamond'`;X.fillText('созвездие '+c.name,c.cx,c.cy+220);X.globalAlpha=1}});
+ // метеоры на припеве
+ CON.forEach((c,ci)=>{if(!c.rep)return;for(let q=0;q<4;q++){const t0=c.l.t+q*.35,u=(t-t0)/.7;if(u<0||u>1)continue;const sx=c.cx+(hash(q+ci*5)-.2)*700,sy=c.cy-500+hash(q+3)*200;const ex=sx-520,ey=sy+420;
+  const hx=lerp(sx,ex,u),hy=lerp(sy,ey,u);const mg2=X.createLinearGradient(hx,hy,hx+160,hy-130);mg2.addColorStop(0,`rgba(${PAL.st},${1-u})`);mg2.addColorStop(1,`rgba(${PAL.st},0)`);X.strokeStyle=mg2;X.lineWidth=3/k.z;X.beginPath();X.moveTo(hx,hy);X.lineTo(hx+160,hy-130);X.stroke()}});
+ X.restore();
+ // рамка прибора: кольцо с делениями, курсор-перекрестие
+ X.strokeStyle=`rgba(${PAL.ln},.25)`;X.lineWidth=1.5;X.beginPath();X.arc(W/2,H*.47,330,0,7);X.stroke();
+ for(let d=0;d<72;d++){const a=d/72*Math.PI*2+t*.05;const r1=330,r2=d%6?340:356;X.beginPath();X.moveTo(W/2+Math.cos(a)*r1,H*.47+Math.sin(a)*r1);X.lineTo(W/2+Math.cos(a)*r2,H*.47+Math.sin(a)*r2);X.stroke()}
+ X.font="500 18px 'JetBrains Mono'";X.fillStyle=`rgba(${PAL.ln},.7)`;X.textAlign='left';X.fillText(`${(S.artist||'').toUpperCase().slice(0,26)}`,40,70);X.textAlign='right';X.fillText(`T+${t.toFixed(2)}`,W-40,70);
+ X.textAlign='center';
+ if(end){const u=clamp((t-LASTE-.5)/.6);const bg=X.createLinearGradient(0,H*.68,0,H);bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(.4,PAL.a);bg.addColorStop(1,PAL.a);X.globalAlpha=u*.9;X.fillStyle=bg;X.fillRect(0,H*.68,W,H*.32);X.globalAlpha=u;X.font="italic 700 76px 'Cormorant Garamond'";X.fillStyle=PAL.tx;X.fillText(S.title||'',W/2,H*.86);X.font="500 22px 'JetBrains Mono'";X.fillText('карта неба · '+S.lines.length+' созвездий',W/2,H*.86+50);X.globalAlpha=1}
+ else{let L=null;for(const c of CON)if(t>=c.l.t&&t<c.l.e+.3)L=c.l;if(L){X.font="italic 500 34px 'Cormorant Garamond'";X.fillStyle=PAL.tx;X.globalAlpha=.85;const s=U.clean(L.text);X.fillText(s.length>40?s.slice(0,39)+'…':s,W/2,H-110);X.globalAlpha=1}}
+}
+U.fonts(["italic 700 30px 'Cormorant Garamond'","italic 500 44px 'Cormorant Garamond'","500 18px 'JetBrains Mono'","600 20px 'JetBrains Mono'"]).then(()=>{X=U.canvas('c');build();render(0);window.READY=1});
+</script></body></html>

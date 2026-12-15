@@ -1,0 +1,116 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Caveat:wght@700&family=Bad+Script&family=Lobster&family=JetBrains+Mono:wght@700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#07050a}
+svg{position:absolute;left:0;top:0}
+</style></head><body>
+<svg id="sv" width="720" height="1280" viewBox="0 0 720 1280">
+ <defs>
+  <pattern id="brick" width="240" height="120" patternUnits="userSpaceOnUse"><g id="bk"></g></pattern>
+  <filter id="glow" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="wet" x="0" y="0" width="100%" height="100%"><feTurbulence id="turb" type="fractalNoise" baseFrequency="0.004 0.09" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="14" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="2.5"/></filter>
+  <linearGradient id="floorg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0a10"/><stop offset="1" stop-color="#030205"/></linearGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <mask id="rmask"><rect x="0" y="1040" width="720" height="240" fill="url(#fade)"/></mask>
+  <radialGradient id="vig" cx="50%" cy="45%" r="75%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".75"/></radialGradient>
+ </defs>
+ <g id="scene">
+  <g id="cam">
+   <rect x="-3000" y="-3000" width="7000" height="9000" fill="url(#brick)"/>
+   <g id="light"></g>
+   <g id="world"></g>
+   <g id="spark"></g>
+  </g>
+ </g>
+ <rect x="0" y="1040" width="720" height="240" fill="url(#floorg)"/>
+ <g mask="url(#rmask)"><use id="refl" href="#scene" transform="translate(0 1560) scale(1 -0.5)" filter="url(#wet)"/></g>
+ <rect x="0" y="1036" width="720" height="6" fill="#1a1520"/>
+ <rect width="720" height="1280" fill="url(#vig)"/>
+ <rect id="flash" width="720" height="1280" fill="#fff" opacity="0"/>
+ <text id="cap" x="40" y="182" font-family="JetBrains Mono" font-weight="700" font-size="18" fill="#fff" opacity=".5"></text>
+</svg>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Стена", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Красный кирпич"], ["1", "Серый кирпич"], ["2", "Бетон"], ["3", "Охра"]], "cap": 1, "sw": {"0": "#4a2218", "1": "#352a30", "2": "#262b33", "3": "#40301f"}}, {"k": "font", "name": "Почерк", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Marck Script"], ["1", "Caveat"], ["2", "Bad Script"], ["3", "Lobster"]]}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 💡 Неон-трубки: каждое слово выводится светящейся трубкой «от руки» (контур рисуется, потом трубка загорается), строки копятся на кирпичной стене.
+// Ключевое слово строки — вспышка, искры и яркое отражение в мокром полу. Припев — стена мигает целиком. Финал — вся стена и название.
+// От названия песни (U.rng): шрифт-почерк, цвета трубок, кирпич, наклоны строк, путь камеры.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;const NS='http://www.w3.org/2000/svg';
+const FONT=U.choose([['Marck Script','400',92],['Caveat','700',100],['Bad Script','400',80],['Lobster','400',84]],'font',1);
+const COLS=U.shuffle(['#ff2e88','#2ef0ff','#ffd23a','#a6ff3a','#c070ff','#ff5a2e','#5affc8'],2);
+const BR=U.choose([['#3a1a14','#4a2218','#2c130f'],['#2a2026','#352a30','#1e171b'],['#1e2228','#262b33','#16191e'],['#33261a','#40301f','#261c13']],'pal',3);
+const LASTE=S.lines[S.lines.length-1].e;const LG=420;   // шаг строк по стене
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+let LN=[],CH=[],SP=[];
+function bricks(){const g=document.getElementById('bk');const r=U.rng(4);el('rect',{width:240,height:120,fill:'#120c0e'},g);
+ for(let row=0;row<4;row++)for(let k=-1;k<5;k++){const x=k*60+(row%2?30:0),y=row*30;el('rect',{x:x+2,y:y+2,width:56,height:26,rx:2,fill:BR[Math.floor(r()*3)],opacity:.55+r()*.3},g)}}
+function layout(){const cv=document.createElement('canvas').getContext('2d');cv.font=`${FONT[1]} ${FONT[2]}px '${FONT[0]}'`;
+ const world=document.getElementById('world'),light=document.getElementById('light');
+ const FIN={t:LASTE+.25,e:LASTE+1.25,text:S.title||'♪',fin:1};
+ [...S.lines,FIN].forEach((l,i)=>{const r=U.rng(50+i);if(l.fin)l.i=i;const wt=U.wordTimes(l);let fs=l.fin?FONT[2]*1.25:FONT[2],rows;
+  for(;fs>=44;fs-=6){cv.font=`${FONT[1]} ${fs}px '${FONT[0]}'`;rows=[[]];let w0=0;const sp=cv.measureText(' ').width;let ok=true;
+   for(const w of wt){const ww=cv.measureText(w.w).width;if(ww>600){ok=false;break}if(rows[rows.length-1].length&&w0+sp+ww>600){rows.push([]);w0=0}w0+=(rows[rows.length-1].length?sp:0)+ww;rows[rows.length-1].push(w)}
+   if(ok&&rows.length<=3)break}
+  cv.font=`${FONT[1]} ${fs}px '${FONT[0]}'`;const sp=cv.measureText(' ').width;const lh=fs*1.08;
+  const cx=360+(r()-.5)*100,cy=i*LG,rot=(r()-.5)*12,col=COLS[i%COLS.length];
+  const key=U.wordTimes(l).reduce((a,w,k,arr)=>w.w.length>arr[a].w.length?k:a,0);
+  const gid='lg'+i;const rg=el('radialGradient',{id:gid},document.querySelector('defs'));el('stop',{offset:'0','stop-color':col,'stop-opacity':1},rg);el('stop',{offset:'1','stop-color':col,'stop-opacity':0},rg);
+  const glow=el('ellipse',{cx,cy,rx:460,ry:300,fill:`url(#${gid})`,opacity:0},light);
+  const g=el('g',{transform:`rotate(${rot} ${cx} ${cy})`},world);
+  // кабель от строки за край стены
+  const x0=cx-300;el('path',{d:`M ${x0} ${cy} C ${x0-80} ${cy+40}, ${x0-40} ${cy+200}, ${x0-200} ${cy+300}`,fill:'none',stroke:'#0b080c',['stroke-width']:5},g);
+  const L={l,i,cx,cy,rot,col,key,glow,g,fs,rep:!l.fin&&U.isRepeat(l),wt,chars:[],fin:l.fin};
+  rows.forEach((row,ri)=>{const rw=row.reduce((a,w,k)=>a+cv.measureText(w.w).width+(k?sp:0),0);let x=cx-rw/2;const y=cy+(ri-(rows.length-1)/2)*lh+fs*.3;
+   row.forEach((w,k)=>{if(k)x+=sp;const wi=wt.indexOf(w);const ww=cv.measureText(w.w).width;
+    for(let j=0;j<w.w.length;j++){const px=x+cv.measureText(w.w.slice(0,j)).width;const a={x:px,y,'font-family':FONT[0],'font-weight':FONT[1],'font-size':fs};
+     const o=el('text',Object.assign({fill:'none',stroke:col,'stroke-width':2.6,'stroke-dasharray':'900','stroke-dashoffset':900,filter:'url(#glow)'},a),g);o.textContent=w.w[j];
+     const f=el('text',Object.assign({fill:col,opacity:0,filter:'url(#glow)'},a),g);f.textContent=w.w[j];
+     const c=el('text',Object.assign({fill:'#fffaf2',opacity:0},a),g);c.textContent=w.w[j];
+     const t0=w.t+(w.e-w.t)*j/w.w.length*.9;L.chars.push({o,f,c,t0,wi,cx:px,cy:y});CH.push(L)}
+    // клипсы-держатели
+    el('circle',{cx:x+4,cy:y+8,r:4,fill:'#2a2530'},g);el('circle',{cx:x+ww-4,cy:y+8,r:4,fill:'#2a2530'},g);
+    if(wi===key){L.kx=x+ww/2;L.ky=y-fs*.3}
+    x+=ww})});
+  LN.push(L)});
+ const sg=document.getElementById('spark');for(let k=0;k<48;k++)SP.push(el('circle',{r:3,fill:'#fff3c0',opacity:0},sg));
+ document.getElementById('cap').textContent=('♪ '+(S.title||'')+(S.artist?' — '+S.artist:'')).slice(0,44);
+}
+// камера: к текущей строке, каждая 3-я — отъезд, финал — вся стена
+function camT(t){const N=LN.length;if(t>LASTE+.15){const F=LN[N-1];return{x:360,y:F.cy-LG*.75,z:.66,r:0}}
+ let i=0;LN.forEach((L,k)=>{if(t>=L.l.t-.45)i=k});const L=LN[i];const u=clamp((t-L.l.t)/Math.max(.5,L.l.e-L.l.t));
+ if(i%3==2&&t>L.l.e-.1)return{x:360,y:L.cy-LG,z:.62,r:0};
+ return{x:L.cx,y:L.cy,z:(L.rep?.8:1.0)+.1*u,r:-L.rot*.55+(i%2?2:-2)}}
+const DT=1/200;let TAB=[];
+function build(){let s={...camT(0)},v={x:0,y:0,z:0,r:0};const w={x:5,y:5,z:4.5,r:3.5};for(let i=0;i<=(S.dur+1)/DT;i++){const g=camT(i*DT);for(const k in w){v[k]+=(w[k]*w[k]*(g[k]-s[k])-2*w[k]*v[k])*DT;s[k]+=v[k]*DT}if(i%2==0)TAB.push({...s})}}
+function cam(t){const f=t/(DT*2),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o}
+function render(t){
+ const k=cam(t);document.getElementById('cam').setAttribute('transform',`translate(360 740) rotate(${k.r}) scale(${k.z}) translate(${-k.x} ${-k.y})`);
+ const end=t>LASTE+.2;let flash=0,refl=.55;
+ // припев: вся стена мигает
+ let strobe=-1;LN.forEach(L=>{if(L.rep&&t>=L.l.t&&t<L.l.t+.8)strobe=Math.floor((t-L.l.t)*10)%2});
+ LN.forEach(L=>{const past=t>L.l.e+.3;let lineOn=0;
+  L.chars.forEach((q,j)=>{const d=clamp((t-q.t0)/.32);q.o.setAttribute('stroke-dashoffset',(900*(1-ease(d))).toFixed(1));
+   let lit=clamp((t-q.t0-.22)/.12);if(lit>0&&lit<1)lit=hash(Math.floor(t*50)+j)>.35?1:.2;   // трубка зажигается с дрожью
+   if(past){lit*=.78;if(j===(L.i*7)%L.chars.length&&hash(Math.floor(t*9)+L.i)>.72)lit=.15}
+   if(strobe>=0&&t>=q.t0)lit=strobe?1:.25;if(end&&!L.fin)lit=Math.max(lit,clamp((t-LASTE-.3-(LN.length-L.i)*.08)/.2));
+   q.f.setAttribute('opacity',(lit*.95).toFixed(3));q.c.setAttribute('opacity',(lit*.55).toFixed(3));q.o.setAttribute('opacity',d>0?1:0);lineOn=Math.max(lineOn,lit)});
+  L.glow.setAttribute('opacity',(lineOn*(past?.12:.22)).toFixed(3));
+  // ключевое слово: вспышка + искры + яркое отражение
+  const kw=L.wt[L.key];const u=t-kw.e;if(u>-.05&&u<.15){flash=Math.max(flash,.35*(1-Math.abs(u-.05)/.1))}
+  if(u>-.1&&u<.9)refl=Math.max(refl,1-.45*clamp(u/.9))});
+ // искры от последнего ключевого слова
+ let SL=null;LN.forEach(L=>{const kw=L.wt[L.key];if(t>kw.e-.05&&t<kw.e+1.1)SL=L});
+ SP.forEach((p,j)=>{if(!SL||SL.kx==null){p.setAttribute('opacity',0);return}const u=t-SL.wt[SL.key].e+.05;const a=hash(j*1.3+SL.i)*Math.PI*2,sp=160+hash(j+7)*360;
+  const x=SL.kx+Math.cos(a)*sp*u,y=SL.ky+Math.sin(a)*sp*u*.8+500*u*u;p.setAttribute('cx',x.toFixed(1));p.setAttribute('cy',y.toFixed(1));p.setAttribute('r',(3.2*(1-u/1.1)+.5).toFixed(2));p.setAttribute('opacity',clamp(1-u/1.1).toFixed(3))});
+ document.getElementById('flash').setAttribute('opacity',flash.toFixed(3));
+ document.getElementById('refl').setAttribute('opacity',(end?.85:refl).toFixed(3));
+ document.getElementById('turb').setAttribute('seed',1+Math.floor(t*10)%40);
+}
+U.fonts([`${FONT[1]} 60px '${FONT[0]}'`,"700 18px 'JetBrains Mono'"]).then(()=>{bricks();layout();build();render(0);window.READY=1});
+</script></body></html>

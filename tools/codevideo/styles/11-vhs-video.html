@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#000}
+body{font-family:'Press Start 2P',monospace;color:#fff}
+#scr{position:absolute;inset:0;overflow:hidden}
+.sh{position:absolute;inset:-20px;opacity:0}
+.sh img{position:absolute;left:50%;top:50%;height:1320px;width:auto;min-width:760px;transform:translate(-50%,-50%)}
+.sh .g1{mix-blend-mode:screen;opacity:.33;filter:sepia(1) saturate(7) hue-rotate(-45deg) blur(1px)}
+.sh .g2{mix-blend-mode:screen;opacity:.28;filter:sepia(1) saturate(6) hue-rotate(150deg) blur(1px)}
+.sh .b{filter:saturate(1.35) contrast(1.12) brightness(1.02) blur(.7px)}
+#tint{position:absolute;inset:0;mix-blend-mode:soft-light;opacity:.55}
+#lines{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);pointer-events:none}
+#noise{position:absolute;left:0;top:0;width:720px;height:1280px;mix-blend-mode:screen;opacity:.16;image-rendering:pixelated}
+#band{position:absolute;left:-20px;width:760px;height:60px;opacity:0;mix-blend-mode:screen;image-rendering:pixelated}
+#osd{position:absolute;inset:0;font-size:28px;text-shadow:3px 3px 0 #000,0 0 6px rgba(255,255,255,.4);pointer-events:none}
+#osd div{position:absolute}
+#title{position:absolute;left:34px;right:34px;bottom:320px;text-align:center;font-size:40px;line-height:66px;text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000}
+#rew{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:96px;opacity:0;text-shadow:6px 6px 0 #000}
+#blue{position:absolute;inset:0;background:#1530c8;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:40px;font-size:30px;line-height:52px;padding:0 50px}
+#vg{position:absolute;inset:0;background:radial-gradient(85% 65% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%);pointer-events:none}
+</style></head><body>
+<div id="scr"><div id="shots"></div><div id="tint"></div><canvas id="noise" width="180" height="320"></canvas><canvas id="band" width="190" height="16"></canvas><div id="lines"></div></div>
+<div id="title"></div><div id="rew">◀◀</div>
+<div id="osd"><div id="o1" style="left:50px;top:80px"></div><div id="o2" style="right:50px;top:80px">SP</div><div id="o3" style="left:50px;bottom:90px"></div><div id="o4" style="right:50px;bottom:90px"></div><div id="bat" style="right:50px;top:130px;font-size:22px"></div></div>
+<div id="blue"><div>■ STOP</div><div id="bt"></div><div id="ba" style="font-size:22px;color:#cfd8ff"></div></div>
+<div id="vg"></div>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Титры", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Жёлтые"], ["1", "Белые"], ["2", "Голубые"], ["3", "Розовые"], ["4", "Салатовые"]], "cap": 1, "sw": {"0": "#ffe600", "1": "#ffffff", "2": "#5cf6ff", "3": "#ff6ad5", "4": "#9dff5c"}}, {"k": "tint", "name": "Оттенок плёнки", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Оранжевый"], ["1", "Синий"], ["2", "Малиновый"], ["3", "Тёплый"]], "sw": {"0": "#ff9a3c", "1": "#3c9aff", "2": "#ff3cb4", "3": "#ffe08a"}}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script src="clips.js"></script>
+<script>
+// 📼 VHS: кассетная камера 90-х — видео с цветными «ореолами», полосами трекинга, REC/PLAY, дата и титры пиксельным шрифтом.
+// Припев — перемотка «◀◀». От названия песни: цвет титров, оттенок плёнки, год на плёнке, PLAY или REC.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash,esc}=U;const R=U.rng(11);
+const COL=U.choose(['#ffe600','#ffffff','#5cf6ff','#ff6ad5','#9dff5c'],'pal',1);
+const TINT=U.choose(['#ff9a3c','#3c9aff','#ff3cb4','#ffe08a'],'tint',2);
+const MODE=U.pick(['PLAY ▶','● REC'],3);
+const YEAR=1988+Math.floor(R()*12),MON=U.pick([['ЯНВ','ФЕВ','МАР','АПР','МАЯ','ИЮН','ИЮЛ','АВГ','СЕН','ОКТ','НОЯ','ДЕК'],['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC']],4)[Math.floor(R()*12)],DAY=1+Math.floor(R()*28);
+const H0=Math.floor(R()*23),M0=Math.floor(R()*59);
+const LASTE=S.lines[S.lines.length-1].e;
+const SH=[];S.lines.forEach((l,i)=>{const t0=i?l.t-.05:0,t1=S.lines[i+1]?S.lines[i+1].t-.05:LASTE+.3;SH.push({t0,t1,d:clipFor(l.text,i),z:i%2?[1.04,1.12]:[1.12,1.04],rep:U.isRepeat(l)&&!S.lines.slice(0,i).some(o=>U.isRepeat(o))})});
+function init(){document.getElementById('tint').style.background=TINT;document.getElementById('title').style.color=COL;document.getElementById('o1').textContent=MODE;
+ document.getElementById('bt').textContent=(S.title||'').toUpperCase();document.getElementById('ba').textContent=(S.artist||'').toUpperCase();
+ const box=document.getElementById('shots');SH.forEach((s,i)=>{const src=`clips/${s.d}/0001.jpg`;box.insertAdjacentHTML('beforeend',`<div class="sh" id="s${i}"><img class="b" src="${src}"><img class="g1" src="${src}"><img class="g2" src="${src}"></div>`)});
+ render(0).then(()=>{window.READY=1})}
+const pad=n=>String(n).padStart(2,'0');
+async function render(t){
+ const pend=[];let cut=9;
+ SH.forEach((s,i)=>{const e=document.getElementById('s'+i);const on=t>=s.t0&&t<s.t1+.04;e.style.opacity=on?1:0;if(!on)return;cut=Math.min(cut,t-s.t0);
+  let lt=t-s.t0;if(s.rep&&lt<.6)lt=1.2-lt*3;   // перемотка: кадры назад и быстро
+  const fi=clipFrame(s.d,Math.max(0,lt));const src='clips/'+s.d+'/'+String(fi).padStart(4,'0')+'.jpg';const u=clamp((t-s.t0)/(s.t1-s.t0));const z=lerp(s.z[0],s.z[1],ease(u));
+  const jit=(hash(Math.floor(t*30)+i)-.5)*(t-s.t0<.18?26:2.5);
+  [...e.querySelectorAll('img')].forEach((im,k)=>{if(!im.src.endsWith(src)){im.src=src;pend.push(im.decode().catch(()=>{}))}im.style.transform=`translate(-50%,-50%) translateX(${jit+(k==1?6:k==2?-6:0)}px) scale(${z})`})});
+ // титры: печатаются по буквам, как в титровальщике камеры
+ let L=null;for(const l of S.lines)if(t>=l.t&&t<l.e+.3)L=l;const ti=document.getElementById('title');
+ if(L){const s=U.clean(L.text).toUpperCase();ti.textContent=U.typ(s,L.t,Math.min(L.e-.2,L.t+s.length*.06+.1),t)+(Math.floor(t*3)%2&&t<L.e?'_':'')}else ti.textContent='';
+ // перемотка на первом припеве
+ const rw=SH.find(s=>s.rep&&t>=s.t0&&t<s.t0+.6);document.getElementById('rew').style.opacity=rw?(Math.floor(t*8)%2?1:.4):0;document.getElementById('o1').textContent=rw?'◀◀ REW':MODE;
+ // экранное меню
+ const sec=Math.floor(t);document.getElementById('o4').textContent=`${H0}:${pad((M0+Math.floor((sec)/60))%60)}:${pad(sec%60)}`;
+ document.getElementById('o3').innerHTML=`${MON}. ${DAY} ${YEAR}`;document.getElementById('o1').style.opacity=MODE[0]=='●'&&!rw?(Math.floor(t*1.6)%2?1:.25):1;
+ document.getElementById('bat').textContent='▮▮▮'+(t>S.dur*.7&&Math.floor(t*2)%2?'':'▯');
+ // шум и полоса трекинга
+ const n=document.getElementById('noise').getContext('2d');const id=n.createImageData(180,320);const sd=Math.floor(t*30);
+ for(let i=0;i<id.data.length;i+=4){const v=hash(i*.13+sd*7.7)*255;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}n.putImageData(id,0,0);
+ const b=document.getElementById('band');const bc=b.getContext('2d');const bd=bc.createImageData(190,16);for(let i=0;i<bd.data.length;i+=4){const v=hash(i*.7+sd*3.1)>.55?255:30;bd.data[i]=bd.data[i+1]=bd.data[i+2]=v;bd.data[i+3]=255}bc.putImageData(bd,0,0);
+ const strong=cut<.22||!!rw;b.style.top=(strong?H*(.2+hash(sd)*.6):((t*140)%(H+200))-100)+'px';b.style.height=(strong?140:40)+'px';b.style.opacity=strong?.75:.22;
+ // конец: синий экран STOP
+ const bl=document.getElementById('blue');const eu=t-(LASTE+.35);bl.style.opacity=eu>0?1:0;bl.style.transform=eu>0&&eu<.12?`scaleY(${.05+eu*8})`:'';
+ document.getElementById('osd').style.opacity=eu>0?0:1;ti.style.opacity=eu>0?0:1;
+ await Promise.all(pend);
+}
+window.addEventListener('load',()=>document.fonts.load("28px 'Press Start 2P'",'АБВ abc').then(()=>document.fonts.ready).then(init));
+</script></body></html>

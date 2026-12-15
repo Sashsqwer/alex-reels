@@ -1,0 +1,398 @@
+# 🎬 Ролик «песня как код» (tools/codevideo) — рендер на 4 машинах параллельно, склейка и отправка в SMM-бота.
+# Черновик (draft=true): одна машина, 540×960, 30 к/с, без размытия — быстро показать до чистовика.
+# Видео без звука: музыку владелец ставит в Instagram. ⚠ workflow_dispatch работает, только если файл есть в main.
+# Свои стили (🧪 «стиль по ролику», style-gen.yml): style = u<номер>[-video].html — файл берётся из ветки user-styles.
+# 🧪 Свой микс: style = файлы через запятую (части ролика разными стилями), план частей — в song.mix → song.py пишет styles/mix.json,
+#   rec.js (MIX=…) снимает каждый кадр стилем своей части с переходом (styles/mixfx.js); склейка — tools/codevideo/mix.py stitch.
+# Клипы видео-стилей: Pixabay под каждую строку (секрет PIXABAY_API_KEY; подбор — одна машина, задание pick), не нашлось или нет ключа — набор Mixkit.
+name: song-reel
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: 'Файл стиля из tools/codevideo/styles (например 1-neon-kod.html) или свой из ветки user-styles (u123456-video.html); 🧪 микс — файлы через запятую'
+        default: '1-neon-kod.html'
+        required: true
+      seconds:
+        description: 'Длина ролика, с'
+        default: '23'
+        required: true
+      draft:
+        description: 'Черновик (быстро, низкое качество)'
+        type: boolean
+        default: false
+      chat_id:
+        description: 'Куда прислать (chat_id); пусто — секрет OWNER_CHAT_ID, если есть'
+        default: ''
+      song:
+        description: 'JSON песни {title, artist, dur, lines:[{t,e,text}]} (от бота); пусто — демо-песня'
+        default: ''
+      caption:
+        description: 'Подпись к видео в Telegram'
+        default: ''
+      ai:
+        description: '🤖 Только фон от нейросети (GenAPI): JSON для tools/codevideo/aibg.py; не пусто — ролик не собирается'
+        default: ''
+concurrency:
+  group: song-reel-${{ github.run_id }}
+env:
+  PW: '1.63.0'
+permissions:
+  contents: read
+jobs:
+  aibg:   # 🤖 проба фона от нейросети (GenAPI): картинки/видео → артефакт и владельцу в Telegram
+    if: ${{ inputs.ai != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/codevideo
+      - name: GenAPI
+        env:
+          GENAPI_KEY: ${{ secrets.GENAPI_KEY }}
+          AI: ${{ inputs.ai }}
+        run: python3 tools/codevideo/aibg.py "$AI" ai
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai
+          path: ai
+          retention-days: 3
+  pick:   # 🎞 Pixabay: какие клипы (и фото) под какие строки — один раз, чтобы все 4 машины рендерили одно и то же
+    if: ${{ inputs.ai == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      px: ${{ steps.px.outputs.px }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/codevideo
+      - name: Свой стиль — из ветки user-styles
+        if: startsWith(inputs.style, 'u') || contains(inputs.style, ',u')
+        env:
+          STYLE: ${{ inputs.style }}
+        run: |
+          F=0; for S in ${STYLE//,/ }; do case "$S" in u*)
+            echo "$S" | grep -Eq '^u[0-9]{3,12}(-video|-foto)?\.html$' || { echo "::error::плохое имя своего стиля"; exit 1; }
+            [ "$F" = 1 ] || { git fetch -q --depth=1 origin user-styles; F=1; }; git show "FETCH_HEAD:styles/$S" > "tools/codevideo/styles/$S";; esac; done
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pixabay
+          key: pixabay-v1-${{ github.run_id }}
+          restore-keys: pixabay-v1-
+      - id: px
+        name: Фон под строки песни — Unsplash и Pexels (фото и видео), Pixabay
+        env:
+          SONG: ${{ inputs.song }}
+          STYLE: ${{ inputs.style }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          UNSPLASH_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PEXELS_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          python3 -c 'import PIL' 2>/dev/null || python3 -m pip install -q --break-system-packages pillow >/dev/null 2>&1 || true   # 🪵 оценка фактуры по миниатюрам
+          cd tools/codevideo && echo '{}' > /tmp/px.json
+          NEED=""; PH=""
+          for S in ${STYLE//,/ }; do case "$S" in *detektor*) ;; *video*) NEED=1   # детектору нужны готовые рамки tracks.js — только Mixkit
+            if grep -q 'photoFor(' "styles/$S" 2>/dev/null; then PH="--photos"; fi;; esac; done
+          if [ -n "$SONG" ]; then python3 song.py payload "$SONG" styles/song.js >/dev/null; fi
+          if [ -n "$NEED" ] && [ -f styles/song.js ]; then python3 pixabay.py pick styles/song.js /tmp/px.json $PH || echo '{}' > /tmp/px.json; fi
+          echo "px=$(tr -d '\n' < /tmp/px.json)" >> "$GITHUB_OUTPUT"
+  frames:
+    needs: pick
+    if: ${{ !startsWith(inputs.style, '20-') }}   # 🧊 стиль 20 — настоящий 3D в Blender (задание blender ниже)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30   # 🧊 WebGL-стиль на 2 ядрах — до ~15 мин на часть
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - name: Черновик делает одна машина
+        if: inputs.draft && matrix.part != 0
+        run: echo "черновик — только часть 0"
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        with:
+          sparse-checkout: tools/codevideo
+      - uses: actions/setup-node@v4
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        with:
+          node-version: '22'
+      - name: Playwright + шрифты + ffmpeg
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        run: |
+          cd tools/codevideo && npm i --no-audit --no-fund playwright@$PW >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Свой стиль — из ветки user-styles
+        if: ${{ (!inputs.draft || matrix.part == 0) && (startsWith(inputs.style, 'u') || contains(inputs.style, ',u')) }}
+        env:
+          STYLE: ${{ inputs.style }}
+        run: |
+          F=0; for S in ${STYLE//,/ }; do case "$S" in u*)
+            echo "$S" | grep -Eq '^u[0-9]{3,12}(-video|-foto)?\.html$' || { echo "::error::плохое имя своего стиля"; exit 1; }
+            [ "$F" = 1 ] || { git fetch -q --depth=1 origin user-styles; F=1; }; git show "FETCH_HEAD:styles/$S" > "tools/codevideo/styles/$S";; esac; done
+      - name: Видеоклипы (Mixkit) для стилей с видео
+        if: ${{ (!inputs.draft || matrix.part == 0) && (contains(inputs.style, 'video') || contains(inputs.style, 'detektor')) }}
+        run: |
+          cd tools/codevideo/styles && mkdir -p clips && cd clips
+          while read n c s d; do
+            [ -f "$c.mp4" ] || curl -sfL -o "$c.mp4" "https://assets.mixkit.co/videos/$c/$c-720.mp4"
+            mkdir -p "$n" && ffmpeg -nostdin -v error -y -ss "$s" -t "$d" -i "$c.mp4" -vf "fps=30,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280" -q:v 3 "$n/%04d.jpg"
+          done < ../../clips-shots.txt
+      - name: Песня → song.js
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        env:
+          SONG: ${{ inputs.song }}
+        run: |
+          cd tools/codevideo
+          if [ -n "$SONG" ]; then python3 song.py payload "$SONG" styles/song.js; fi
+          T=$(python3 -c "import json,re,os;s=open('styles/song.js').read() if os.path.exists('styles/song.js') else '';m=re.search(r'\"dur\":\s*([0-9.]+)',s);print(m.group(1) if (m and os.environ.get('SONG')) else '${{ inputs.seconds }}')")
+          echo "T=$T" >> $GITHUB_ENV; echo "Длина ролика: $T с"
+      - name: Клипы Pixabay под строки (не нашлось — остаётся Mixkit)
+        if: ${{ (!inputs.draft || matrix.part == 0) && contains(inputs.style, 'video') && needs.pick.outputs.px != '' && needs.pick.outputs.px != '{}' }}
+        env:
+          PX: ${{ needs.pick.outputs.px }}
+          TG_TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+        run: |
+          cd tools/codevideo && printf '%s' "$PX" > /tmp/px.json
+          python3 pixabay.py fetch /tmp/px.json styles || echo "::warning::Pixabay не скачался — клипы Mixkit"
+      - name: Детектор — готовые рамки объектов (tools/codevideo/tracks.js; пересчитать — detect.py, если поменялись клипы)
+        if: ${{ (!inputs.draft || matrix.part == 0) && contains(inputs.style, 'detektor') }}
+        run: cp tools/codevideo/tracks.js tools/codevideo/styles/clips/tracks.js
+      - name: Кадры
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        env:
+          STYLE: ${{ inputs.style }}
+        run: |
+          cd tools/codevideo
+          export SCENE="${STYLE%%,*}"
+          if [ -f styles/mix.json ]; then export MIX="$PWD/styles/mix.json"; echo "🧪 микс: $STYLE"; fi
+          if [ "${{ inputs.draft }}" = "true" ]; then
+            FR=fr DSF=0.75 node rec.js "$PWD/styles" 30
+          else
+            # 🧊 WebGL-стиль (Three.js — 20 «Объём»): кадр 1080×1920 программным WebGL ~1 с — 60 к/с вместо 120 (склейка узнаёт по fr/fps.txt)
+            F=120; for S in ${STYLE//,/ }; do grep -q 'three.min.js' "styles/$S" 2>/dev/null && F=60; done
+            FR=fr PART=${{ matrix.part }}/4 node rec.js "$PWD/styles" $F
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.draft || matrix.part == 0 }}
+        with:
+          name: frames-${{ matrix.part }}
+          path: tools/codevideo/styles/fr
+          retention-days: 1
+  # 🧊 «Объём» (стиль 20): страница стиля выгружает сцену (символы, времена, цвета, камеру по кадрам — window.__export),
+  # Blender (Eevee, программный OpenGL) строит её в настоящем 3D: объёмные буквы с фаской, кора с рельефом, мягкий свет и тени,
+  # глубина резкости и смаз движения как у объектива. 8 машин делят кадры; черновик — меньше размер и сэмплов.
+  blender:
+    needs: pick
+    if: ${{ startsWith(inputs.style, '20-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      BV: '4.2.3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/codevideo
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-${{ env.BV }}
+      - name: Playwright, ffmpeg, Blender, программный OpenGL
+        run: |
+          cd tools/codevideo && npm i --no-audit --no-fund playwright@$PW >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libegl-mesa0 libgl1 libgles2 libxi6 libxkbcommon0 libsm6 >/dev/null
+          if [ ! -x ~/blender/blender ]; then mkdir -p ~/blender && curl -sfL "https://download.blender.org/release/Blender${BV%.*}/blender-$BV-linux-x64.tar.xz" | tar xJ -C ~/blender --strip-components=1; fi
+          ~/blender/blender -b --version | head -1; nproc
+      - name: Песня → song.js
+        env:
+          SONG: ${{ inputs.song }}
+        run: |
+          cd tools/codevideo
+          if [ -n "$SONG" ]; then python3 song.py payload "$SONG" styles/song.js; fi
+      - name: Фото фактуры (Unsplash / банк)
+        if: ${{ needs.pick.outputs.px != '' && needs.pick.outputs.px != '{}' }}
+        env:
+          PX: ${{ needs.pick.outputs.px }}
+          TG_TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+        run: |
+          cd tools/codevideo && printf '%s' "$PX" > /tmp/px.json
+          python3 pixabay.py fetch /tmp/px.json styles || echo "::warning::фото не скачалось — процедурная кора"
+      - name: Сцена → Blender → кадры
+        env:
+          STYLE: ${{ inputs.style }}
+        run: |
+          cd tools/codevideo
+          node blender/export.js styles "${STYLE%%,*}" /tmp/scene.json
+          N=$(python3 -c "import json;print(len(json.load(open('/tmp/scene.json'))['frames']))")
+          K=${{ matrix.part }}; A=$((N*K/8+1)); B=$((N*(K+1)/8))
+          if [ "${{ inputs.draft }}" = "true" ]; then RS=0.5; SMP=6; else RS=0.75; SMP=12; fi
+          mkdir -p fr && echo 30 > fr/fps.txt
+          ~/blender/blender -b -P blender/scene.py -- /tmp/scene.json - blender/plexmono-bold.ttf "$PWD/fr" $A $B EEVEE $RS $SMP 0.6 2>&1 | grep -E "Saved|Error|Traceback" | tail -n 3 || true
+          C=$(ls fr/*.jpg | wc -l); echo "кадров: $C (нужно $((B-A+1)))"; [ "$C" -eq $((B-A+1)) ] || { echo "::error::Blender отрисовал не все кадры"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-b${{ matrix.part }}
+          path: tools/codevideo/fr
+          retention-days: 1
+  video:
+    needs: [frames, blender]
+    if: ${{ inputs.ai == '' && !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/codevideo
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: fr
+          merge-multiple: true
+      - name: Склейка
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python3 tools/codevideo/mix.py stitch fr /tmp/reel.mp4 "${{ inputs.draft }}"   # кадры подряд без дыр → черновик 30 к/с или encode.sh
+          ls -la /tmp/reel.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: /tmp/reel.mp4
+          retention-days: 7
+      - name: Отправить в SMM-бота
+        timeout-minutes: 5
+        env:
+          TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+          CHAT: ${{ inputs.chat_id || secrets.OWNER_CHAT_ID }}
+          CAPTION: ${{ inputs.caption }}
+          STYLE: ${{ inputs.style }}
+          DRAFT: ${{ inputs.draft }}
+          SONG: ${{ inputs.song }}
+        run: |
+          [ -n "$CHAT" ] || { echo "::warning::Нет chat_id и секрета OWNER_CHAT_ID — видео только в артефакте"; exit 0; }
+          TOKEN=$(printf %s "$TOKEN" | tr -d '[:space:]'); CHAT=$(printf %s "$CHAT" | tr -d '[:space:]')   # в секрете бывает лишний перенос строки
+          [ -n "$TOKEN" ] || { echo "::warning::Нет секрета SMM_BOT_TOKEN — видео только в артефакте"; exit 0; }
+          BOT=$(curl -s --max-time 20 "https://api.telegram.org/bot${TOKEN}/getMe" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("@"+d["result"]["username"] if d.get("ok") else "токен не подошёл: "+str(d.get("description")))' 2>/dev/null || echo "?")
+          echo "Бот по токену SMM_BOT_TOKEN: $BOT"
+          case "$CHAT" in ''|*[!0-9-]*) echo "::warning::OWNER_CHAT_ID не число (длина ${#CHAT}) — нужен числовой id из @userinfobot";; *) echo "OWNER_CHAT_ID — число, ${#CHAT} цифр";; esac
+          CAP="$CAPTION"; [ -n "$CAP" ] || CAP="🎬 $STYLE · без звука — трек поставь в Instagram"   # подпись — через env: в названии своего стиля могут быть кавычки
+          if [ "$DRAFT" = "true" ] && [ -z "$CAPTION" ]; then CAP="$CAP · черновик"; fi   # в подписи из бота «· черновик» уже есть (SmmSong::caption)
+          # Bot API принимает файл до 50 МБ: больше 49 МБ — пережать под 45 МБ (битрейт по длине ролика)
+          SZ=$(stat -c %s /tmp/reel.mp4)
+          if [ "$SZ" -gt $((49*1024*1024)) ]; then
+            D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reel.mp4); BR=$(python3 -c "print(int(45*8*1024*1024/max(1.0,float('$D'))/1000))")
+            echo "файл $((SZ/1024/1024)) МБ — пережимаю, ${BR} кбит/с"
+            ffmpeg -nostdin -v error -y -i /tmp/reel.mp4 -c:v libx264 -preset medium -b:v ${BR}k -maxrate ${BR}k -bufsize $((BR*2))k -pix_fmt yuv420p -an -movflags +faststart /tmp/reel45.mp4 && mv /tmp/reel45.mp4 /tmp/reel.mp4
+            ls -la /tmp/reel.mp4
+          fi
+          # 🎵 черновик «с треком» — один файл, со звуком (следующий шаг); чистовик — и без звука (для Instagram), и со звуком
+          if [ "$DRAFT" = "true" ] && printf '%s' "$SONG" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read() or "{}");sys.exit(0 if (d.get("audio") or {}).get("fid") or (d.get("free") or {}).get("url") else 1)' 2>/dev/null; then
+            echo "черновик с треком — без звука не шлю"; exit 0
+          fi
+          curl -sS --connect-timeout 20 --max-time 180 --retry 2 -F chat_id="$CHAT" -F caption="$CAP" -F disable_notification="$(printf '%s' "$SONG" | python3 -c 'import sys,json;print("true" if (json.loads(sys.stdin.read() or "{}")).get("quiet") else "false")' 2>/dev/null || echo false)" -F supports_streaming=true -F video=@/tmp/reel.mp4 "https://api.telegram.org/bot${TOKEN}/sendVideo" -o /tmp/tg.json || true
+          if grep -q '"ok":true' /tmp/tg.json; then echo "✅ отправлено в бота"; else
+            echo "::error::Telegram не принял видео:"; head -c 300 /tmp/tg.json 2>/dev/null || true
+            exit 1   # → задание notify пишет владельцу
+          fi
+      - name: ▶️ Лёгкая копия на сайт — «смотреть с треком» в студии
+        timeout-minutes: 5
+        continue-on-error: true   # не вышло — ролик уже в боте, просто без кнопки просмотра
+        env:
+          TG_TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+          SONG: ${{ inputs.song }}
+        run: |
+          CB=$(printf '%s' "$SONG" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read() or "{}");print(d.get("cb","") if str(d.get("job","")).isdigit() else "")' 2>/dev/null || true)
+          [ -n "$CB" ] || { echo "нет задания — пропускаю"; exit 0; }
+          ffmpeg -nostdin -v error -y -i /tmp/reel.mp4 -vf "scale=540:960" -c:v libx264 -preset veryfast -crf 30 -maxrate 1400k -bufsize 2800k -pix_fmt yuv420p -an -movflags +faststart /tmp/pv.mp4
+          ls -la /tmp/pv.mp4
+          python3 - <<'PY'
+          import base64, hashlib, hmac, json, os, time, urllib.request
+          s = json.loads(os.environ['SONG']); tok = os.environ['TG_TOKEN'].strip()
+          tgv = {}
+          try:   # 📱 AB·SMM: файл ролика, отправленный в бота (полное качество) — приложение покажет и сохранит его, если он до 20 МБ (getFile)
+              v = (json.load(open('/tmp/tg.json')).get('result') or {}).get('video') or {}
+              tgv = {'fid': v.get('file_id', ''), 'size': int(v.get('file_size') or 0)}
+          except Exception: pass
+          body = json.dumps({'job': int(s['job']), 'kind': 'song', 'ts': int(time.time()), 'run': int(os.environ.get('GITHUB_RUN_ID', '0')), 'video': base64.b64encode(open('/tmp/pv.mp4', 'rb').read()).decode(), 'tgv': tgv}).encode()
+          key = hashlib.sha256(('ab-actions|' + tok).encode()).hexdigest().encode()
+          req = urllib.request.Request(s['cb'], data=body, method='POST', headers={'Content-Type': 'application/json', 'X-AB-Sign': hmac.new(key, body, hashlib.sha256).hexdigest(), 'User-Agent': 'alex-bots-actions'})
+          try:
+              print('сайт:', urllib.request.urlopen(req, timeout=90).status)
+          except Exception as e:
+              print('сайт не принял:', type(e).__name__, str(e)[:200])
+          PY
+      - name: 💾 Полный файл на сайт — «Сохранить в Фото» в студии (7 дней)
+        timeout-minutes: 8
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+          SONG: ${{ inputs.song }}
+        run: |
+          export JOB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read() or "{}");print(d.get("job","") if str(d.get("job","")).isdigit() else "")')" CB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;print(json.loads(sys.stdin.read() or "{}").get("cb",""))')"
+          python3 tools/codevideo/upfull.py /tmp/reel.mp4 v
+      - name: 🎵 Версия с песней (файл, который владелец прислал боту)
+        timeout-minutes: 5
+        env:
+          TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+          CHAT: ${{ inputs.chat_id || secrets.OWNER_CHAT_ID }}
+          SONG: ${{ inputs.song }}
+          CAPTION: ${{ inputs.caption }}
+        run: |
+          FID=$(printf '%s' "$SONG" | python3 -c 'import sys,json,re;a=(json.loads(sys.stdin.read() or "{}").get("audio") or {});f=str(a.get("fid",""));print(f if re.fullmatch(r"[A-Za-z0-9_-]{10,200}",f) else "")' 2>/dev/null || true)
+          # 🎵 свободная музыка Jamendo (CC BY / BY-SA, скачивание разрешено автором) — сервер проверил трек сам; адрес — только jamendo.com
+          FREE=$(printf '%s' "$SONG" | python3 -c 'import sys,json,re;f=json.loads(sys.stdin.read() or "{}").get("free") or {};u=str(f.get("url",""));print(u if re.match(r"^https://[a-z0-9.-]*jamendo\.com/[A-Za-z0-9/._?=&%-]+$",u) else "")' 2>/dev/null || true)
+          [ -n "$FID" ] || [ -n "$FREE" ] || { echo "без песни"; exit 0; }   # звук — трек владельца или свободная музыка (из каталогов не скачиваем — права)
+          TOKEN=$(printf %s "$TOKEN" | tr -d '[:space:]'); CHAT=$(printf %s "$CHAT" | tr -d '[:space:]')
+          if [ -n "$FID" ]; then
+            AT=$(printf '%s' "$SONG" | python3 -c 'import sys,json;a=json.loads(sys.stdin.read()).get("audio") or {};print(max(0.0,min(3600.0,float(a.get("at",0)))))')
+            # файл — у Telegram по file_id (до 20 МБ), на хостинге не храним
+            FP=$(curl -s --max-time 30 "https://api.telegram.org/bot${TOKEN}/getFile?file_id=${FID}" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["result"]["file_path"] if d.get("ok") else "")')
+            [ -n "$FP" ] || { echo "::error::Telegram не отдал файл песни"; exit 1; }
+            curl -sfL --max-time 120 -o /tmp/song.audio "https://api.telegram.org/file/bot${TOKEN}/${FP}"
+            LBL="🎵 С треком"
+            # 📼 звук из своей записи владельца (чужая песня с экрана) — только посмотреть, как ляжет; в Instagram такую версию не выкладывать
+            REC=$(printf '%s' "$SONG" | python3 -c 'import sys,json;print(1 if (json.loads(sys.stdin.read() or "{}").get("audio") or {}).get("rec") else "")' 2>/dev/null || true)
+            if [ -n "$REC" ]; then LBL="🔊 ТОЛЬКО ДЛЯ ПРОВЕРКИ — в Instagram не выкладывай: свой звук с чужой песней Instagram удаляет. Выкладывай версию без звука, трек — из библиотеки Instagram."; fi
+          else
+            curl -sfL --max-time 120 -o /tmp/song.audio "$FREE" || { echo "::error::Jamendo не отдал трек"; exit 1; }
+            AT=0
+            LBL=$(printf '%s' "$SONG" | python3 -c 'import sys,json;f=json.loads(sys.stdin.read()).get("free") or {};print(("🎵 Музыка: "+str(f.get("artist",""))+" — "+str(f.get("name",""))+" · "+str(f.get("lic",""))+" "+str(f.get("licurl","")))[:300])')
+          fi
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/reel.mp4)
+          FO=$(python3 -c "print(max(0.0, float('$D') - 0.8))")
+          # кусок трека с того же места, что и кусок текста (from), мягкое начало и конец; видео не пережимаем
+          ffmpeg -nostdin -v error -y -i /tmp/reel.mp4 -ss "$AT" -t "$D" -i /tmp/song.audio -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k \
+            -af "afade=t=in:st=0:d=0.25,afade=t=out:st=${FO}:d=0.8" -shortest -movflags +faststart /tmp/reel-song.mp4
+          ls -la /tmp/reel-song.mp4
+          CAP=$(printf '%s' "$CAPTION" | head -1); CAP="${LBL} · ${CAP}"
+          curl -sS --connect-timeout 20 --max-time 180 --retry 2 -F chat_id="$CHAT" -F caption="$CAP" -F disable_notification="$(printf '%s' "$SONG" | python3 -c 'import sys,json;print("true" if (json.loads(sys.stdin.read() or "{}")).get("quiet") else "false")' 2>/dev/null || echo false)" -F supports_streaming=true -F video=@/tmp/reel-song.mp4 "https://api.telegram.org/bot${TOKEN}/sendVideo" -o /tmp/tg2.json || true
+          if grep -q '"ok":true' /tmp/tg2.json; then echo "✅ версия с песней отправлена"; else echo "::error::Telegram не принял версию с песней:"; head -c 300 /tmp/tg2.json; exit 1; fi
+          # 💾 file_id версии с треком — студии («💾 С треком» на экране «Смотреть»)
+          JOB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read() or "{}");print(d.get("job","") if str(d.get("job","")).isdigit() else "")')" CB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;print(json.loads(sys.stdin.read() or "{}").get("cb",""))')" TG_TOKEN="$TOKEN" python3 tools/codevideo/songa.py /tmp/tg2.json || true
+          JOB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read() or "{}");print(d.get("job","") if str(d.get("job","")).isdigit() else "")')" CB="$(printf '%s' "$SONG" | python3 -c 'import sys,json;print(json.loads(sys.stdin.read() or "{}").get("cb",""))')" TG_TOKEN="$TOKEN" python3 tools/codevideo/upfull.py /tmp/reel-song.mp4 a || true   # 💾 полный файл «с треком»
+  # ⚠️ сбой на любом шаге (кадры, склейка, отправка) — владельцу сообщение, а не тишина
+  notify:
+    needs: [pick, frames, blender, video]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Сообщить владельцу
+        env:
+          TOKEN: ${{ secrets.SMM_BOT_TOKEN }}
+          CHAT: ${{ inputs.chat_id || secrets.OWNER_CHAT_ID }}
+          DRAFT: ${{ inputs.draft }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TOKEN=$(printf %s "$TOKEN" | tr -d '[:space:]'); CHAT=$(printf %s "$CHAT" | tr -d '[:space:]')
+          [ -n "$TOKEN" ] && [ -n "$CHAT" ] || { echo "нет токена или chat_id"; exit 0; }
+          W=$([ "$DRAFT" = "true" ] && echo "Черновик" || echo "Чистовик")
+          curl -sS --max-time 30 -d chat_id="$CHAT" --data-urlencode text="⚠️ $W ролика не собрался (сбой на GitHub). Закажи ещё раз — если повторится, пришли мне ссылку: $RUN" "https://api.telegram.org/bot${TOKEN}/sendMessage" | head -c 200

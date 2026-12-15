@@ -1,0 +1,103 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@500;700;800&family=Roboto+Mono:wght@500;700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#0b0b0d}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c"></canvas>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Табло", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Жёлтое"], ["1", "Синее РЖД"], ["2", "Белое с красным"], ["3", "Зелёное"]], "cap": 1, "sw": {"0": "#ffd23f", "1": "#2a5bb8", "2": "#ff4b3e", "3": "#7dffb2"}}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🚉 Табло: строки песни — рейсы на вокзальном табло с буквами-шторками. Вариант (цвета, подписи, часы, скорость шторок) — от названия песни.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X;
+const R=U.rng(9);
+const PAL=U.choose([
+ {bg:'#0b0b0d',board:'#151518',cell:'#1f1f23',ink:'#ffd23f',dim:'#8a7a3a',hl:'#ffffff',lab:'#ffd23f'},      // классика: жёлтые буквы
+ {bg:'#06142b',board:'#0b2148',cell:'#10306a',ink:'#ffffff',dim:'#6f8fc9',hl:'#ffcf33',lab:'#9cc3ff'},      // синее табло РЖД
+ {bg:'#0c0c0c',board:'#161616',cell:'#232323',ink:'#f2f2f2',dim:'#777',hl:'#ff4b3e',lab:'#ff4b3e'},         // белое с красным
+ {bg:'#081512',board:'#0e221d',cell:'#163029',ink:'#7dffb2',dim:'#3e7a5c',hl:'#ffffff',lab:'#7dffb2'}],'pal',1);  // зелёное
+const LANG=U.pick([['ОТПРАВЛЕНИЕ','ВРЕМЯ','НАПРАВЛЕНИЕ','ПУТЬ','ПОСАДКА','ЗАДЕРЖИВАЕТСЯ','ОТПРАВИЛСЯ','ПРИБЫЛ'],
+ ['DEPARTURES','TIME','DESTINATION','GATE','BOARDING','DELAYED','DEPARTED','ARRIVED']],2);
+const CLK0=(1+Math.floor(R()*22))*60+Math.floor(R()*60);     // часы на табло
+const FLIP=.045+R()*.03, TRAIL=.35+R()*.35;                    // скорость шторки и «бегущая волна» по буквам
+const ABC='АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ0123456789ABCDEFGHKLMNOPRSTUVWXYZ';
+const COLS=14,CW=46,CH=72,GX=(W-COLS*CW)/2;
+const up=s=>U.clean(s).toUpperCase().replace(/Ё/g,'Е');
+// строка → до 4 рядов по 14 букв (по словам)
+function wrap(s){const ws=up(s).split(/\s+/).filter(Boolean);const rows=[];let cur='';for(let w of ws){if(w.length>COLS)w=w.slice(0,COLS);if((cur+' '+w).trim().length>COLS){rows.push(cur);cur=w}else cur=(cur+' '+w).trim()}if(cur)rows.push(cur);
+ return rows.slice(0,4).map(r=>{const p=Math.floor((COLS-r.length)/2);return(' '.repeat(p)+r).padEnd(COLS)})}
+const LN=S.lines.map((l,i)=>({...l,rows:wrap(l.text),gate:1+Math.floor(hash(i+U.SEED%97)*12),rep:U.isRepeat(l),clk:CLK0+Math.round(l.t*2)}));
+const LASTE=S.lines[S.lines.length-1].e;
+const END=[up(S.title||'').slice(0,COLS),up(S.artist||'').slice(0,COLS)].map(r=>{const p=Math.floor((COLS-r.length)/2);return(' '.repeat(p)+r).padEnd(COLS)});
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+// какой символ в ячейке в момент t: до прихода — прежний, потом перебор шторок, потом новый
+function cellAt(prev,next,t0,t){if(t<t0)return[prev,0];const steps=prev===next?0:4+Math.floor(hash(t0*13.7)*6);const u=(t-t0)/FLIP;if(u>=steps)return[next,0];
+ const k=Math.floor(u);const ch=k===steps-1?next:ABC[Math.floor(hash(t0*7.3+k)*ABC.length)];return[ch,u-k]}
+function boardRows(t){// большой блок: текущая строка, до начала — пусто, после конца — название
+ let cur=null;for(const l of LN)if(t>=l.t-.1)cur=l;
+ const rows=[];for(let r=0;r<4;r++){const cells=[];
+  for(let c=0;c<COLS;c++){let prev=' ',next=' ',t0=0;
+   const idx=cur?cur.i:-1;
+   if(t>LASTE+.25){prev=(LN[LN.length-1].rows[r]||'').padEnd(COLS)[c]||' ';next=r<2?END[r][c]:' ';t0=LASTE+.25+c*.03+r*.08}
+   else if(cur){prev=idx>0?((LN[idx-1].rows[r]||'').padEnd(COLS)[c]||' '):' ';next=(cur.rows[r]||'').padEnd(COLS)[c]||' ';t0=cur.t-.1+(c/COLS)*TRAIL*.6+r*.07}
+   cells.push(cellAt(prev,next,t0,t))}rows.push(cells)}
+ return[rows,cur]}
+function cell(x,y,w,h,ch,u,ink,bg){// одна шторка: две половинки, щель, падающая верхняя половинка
+ X.fillStyle=bg;X.beginPath();X.roundRect(x+2,y+2,w-4,h-4,5);X.fill();
+ X.save();X.beginPath();X.rect(x,y,w,h);X.clip();
+ X.fillStyle=ink;X.font=`800 ${Math.round(h*.78)}px 'Roboto Condensed'`;X.textAlign='center';X.textBaseline='middle';X.fillText(ch,x+w/2,y+h/2+2);
+ if(u>0){const s=Math.cos(u*Math.PI);X.fillStyle=bg;X.save();X.translate(0,y+h/2);X.scale(1,Math.abs(s));X.fillRect(x+2,s>0?-h/2+2:0,w-4,h/2-2);X.restore();
+  X.fillStyle=`rgba(0,0,0,${.35*Math.sin(u*Math.PI)})`;X.fillRect(x+2,y+2,w-4,h-4)}
+ X.restore();
+ X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x+2,y+h/2-1.2,w-4,2.4);
+ const g=X.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'rgba(255,255,255,.06)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(0,0,0,.12)');g.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=g;X.fillRect(x+2,y+2,w-4,h-4)}
+function text(s,x,y,size,col,al='left',wt=700,font='Roboto Condensed'){X.font=`${wt} ${size}px '${font}'`;X.fillStyle=col;X.textAlign=al;X.textBaseline='alphabetic';X.fillText(s,x,y)}
+function render(t){
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);X.fillStyle=PAL.bg;X.fillRect(0,0,W,H);
+ // свет зала
+ const lg=X.createRadialGradient(W/2,-200,50,W/2,-200,1100);lg.addColorStop(0,'rgba(255,255,255,.10)');lg.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=lg;X.fillRect(0,0,W,H);
+ const[rows,cur]=boardRows(t);
+ // камера: мягкое покачивание, на припеве — наезд
+ const rep=cur&&cur.rep&&t<cur.e+.3?ease(clamp((t-cur.t)/.5)):0;
+ const zz=1+.025*Math.sin(t*.6)+.05*rep;const ry=Math.sin(t*.45)*3;
+ X.save();X.translate(W/2,H/2);X.rotate(ry*Math.PI/180*.3);X.scale(zz,zz);X.translate(-W/2,-H/2);
+ // шапка
+ X.fillStyle=PAL.board;X.fillRect(0,90,W,150);
+ text(LANG[0],GX,160,46,PAL.lab,'left',800);
+ const clk=hm(CLK0+Math.floor(t/2));text(clk.slice(0,2)+(Math.floor(t*2)%2?' ':':')+clk.slice(3),W-GX,162,54,PAL.hl,'right',700,'Roboto Mono');
+ text(LANG[1]+'   ·   '+LANG[2],GX,214,22,PAL.dim,'left',700);text(LANG[3],W-GX,214,22,PAL.dim,'right',700);
+ // большое табло
+ const BY=300;X.fillStyle=PAL.board;X.fillRect(GX-18,BY-24,COLS*CW+36,4*CH+120);
+ if(cur||t>LASTE){const c2=cur||LN[LN.length-1];const tm=hm(c2.clk);text(t>LASTE+.25?LANG[7]:tm,GX,BY+12,30,PAL.hl,'left',800,'Roboto Mono');
+  text(LANG[3]+' '+c2.gate,W-GX,BY+12,30,PAL.hl,'right',800,'Roboto Mono')}
+ rows.forEach((r,ri)=>r.forEach(([ch,u],ci)=>cell(GX+ci*CW,BY+36+ri*CH,CW,CH,ch,u,cur&&cur.rep&&t<LASTE+.25?PAL.hl:PAL.ink,PAL.cell)));
+ // статус под табло: посадка (мигает) / задерживается на припеве
+ if(cur&&t<=LASTE+.25){const st=cur.rep?LANG[5]:LANG[4];const on=Math.floor(t*2.5)%2;X.fillStyle=on?(cur.rep?PAL.hl:PAL.ink):'transparent';X.font="800 26px 'Roboto Condensed'";X.textAlign='center';X.fillText(st,W/2,BY+36+4*CH+44)}
+ // следующие рейсы — строки, которые ещё будут
+ const LY=BY+4*CH+140;X.fillStyle=PAL.board;X.fillRect(0,LY-50,W,H-LY+50);
+ text(LANG[1],GX,LY-14,20,PAL.dim);text(LANG[2],GX+110,LY-14,20,PAL.dim);text(LANG[3],W-GX,LY-14,20,PAL.dim,'right');
+ const ci=cur?cur.i:0;const a0=Math.max(0,Math.min(ci-1,LN.length-7));
+ LN.slice(a0,a0+7).forEach((l,k)=>{const y=LY+30+k*62;const gone=l.e<t;const act=cur&&l.i===cur.i;
+  const slide=act?ease(clamp((t-l.t+.6)/.5)):0;
+  X.globalAlpha=gone?.35:1;X.fillStyle=act?PAL.cell:'transparent';X.fillRect(GX-10,y-38,W-2*GX+20,54);
+  text(hm(l.clk),GX,y,28,act?PAL.hl:PAL.ink,'left',700,'Roboto Mono');
+  let nm=up(l.text);if(nm.length>22)nm=nm.slice(0,21)+'…';text(nm,GX+110,y,28,act?PAL.hl:PAL.ink,'left',700);
+  text(gone?'✓':String(l.gate),W-GX,y,28,act?PAL.hl:PAL.dim,'right',700,'Roboto Mono');
+  if(gone){text(LANG[6],W-GX-50,y,16,PAL.dim,'right',700)}
+  X.globalAlpha=1;if(act&&slide<1){X.fillStyle=PAL.board;X.globalAlpha=1-slide;X.fillRect(GX-10,y-38,W-2*GX+20,54);X.globalAlpha=1}});
+ // бегущая строка внизу
+ X.fillStyle=PAL.cell;X.fillRect(0,1188,W,56);X.save();X.beginPath();X.rect(0,1188,W,56);X.clip();
+ const tick=`№${100+U.SEED%800}  ·  ${up(S.artist||'')} — ${up(S.title||'')}  ·  ${LANG[0]} ${hm(LN[0].clk)}  ·  `;X.font="700 26px 'Roboto Mono'";const tw=X.measureText(tick).width;
+ X.fillStyle=PAL.ink;X.textAlign='left';for(let x=-((t*90)%tw);x<W;x+=tw)X.fillText(tick,x,1225);X.restore();
+ X.restore();
+ // стекло и пыль
+ const vg=X.createRadialGradient(W/2,H*.45,H*.25,W/2,H*.45,H*.8);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.6)');X.fillStyle=vg;X.fillRect(0,0,W,H);
+ X.fillStyle='rgba(255,255,255,.05)';for(let k=0;k<40;k++){const x=hash(k)*W,y=(hash(k+3)*H+t*20*(.3+hash(k+5)))%H;X.fillRect(x,y,2,2)}
+}
+U.fonts(["800 40px 'Roboto Condensed'","700 40px 'Roboto Condensed'","700 30px 'Roboto Mono'"]).then(()=>{X=U.canvas('c');render(0);window.READY=1});
+</script></body></html>

@@ -1,0 +1,257 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+*{margin:0;box-sizing:border-box}
+html,body{width:720px;height:1280px;overflow:hidden;background:#0b0a09}
+#gl,#ov{position:absolute;left:0;top:0;width:720px;height:1280px}
+#ov{pointer-events:none}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="ov"></canvas>
+<script type="application/json" id="style-opts">
+{"opts":[
+ {"k":"pal","name":"Цвет букв","cap":1,"def":"auto","v":[["auto","🎲 По песне"],["warm","🕯 Тёплый"],["cream","🥛 Сливки"],["cold","🌊 Холодный"],["rose","🌹 Роза"]],
+  "sw":{"warm":"#ffc76a","cream":"#f3e6d0","cold":"#8fc2ff","rose":"#ff8fa8"}},
+ {"k":"mood","name":"Камера","cap":1,"def":"snap","v":[["snap","⚡ Как у автора","стоит, пока поётся фраза, и мгновенно перескакивает со смазом; текущее слово всегда в кадре"],["live","🌊 Плавно и живо","камера плывёт за текстом, лёгкие покачивания, медленный наезд"],["calm","🕊 Очень спокойно","почти неподвижная камера, очень медленный наезд"]]},
+ {"k":"dof","name":"🌫 Глубина резкости","tog":1,"def":"1"},
+ {"k":"intro","name":"🖼 Обложка и петля","tog":1,"def":"1"},
+ {"k":"tag","name":"🏷 Метка с именем","tog":1,"def":"1"},
+ {"k":"lens","name":"📷 Рамка объектива","tog":1,"def":"1"}
+]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script src="clips.js"></script>
+<script src="three.min.js"></script>
+<script src="opentype.min.js"></script>
+<script src="plexmono-bold.js"></script>
+<script>
+// 🧊 Объём: строки песни — НАСТОЯЩИЕ объёмные буквы (контуры шрифта IBM Plex Mono → Three.js, выдавливание с фаской), лежат на фото поверхности
+// с рельефом (bumpMap из того же фото), свет скользящий — буквы и рельеф отбрасывают тени. Камера смотрит почти вдоль поверхности, рывок —
+// почти на каждом слове (свой угол, крен, дистанция); новая буква «вырастает» из поверхности, свежее слово — белое 0,3 с.
+// Своя глубина резкости (по буферу глубины), рамка объектива, зерно. Начало: обложка → нырок; конец: назад в обложку (петля).
+// Фактура и обложка — клипы pixabay.py (tex / intro, как у 19); нет — своя процедурная «кора». Кадр зависит только от t.
+const W=720,H=1280,EM=1,ADV=.6,LH=1.72,MAXC=18;
+const {ease,clamp,hash}=U;const S=SONG;
+const CAMK=1;
+const DOF=U.on('dof'),INTRO_ON=U.on('intro'),TAG=U.on('tag'),LENS=U.on('lens');
+const PALS={warm:{f:0xffd36b,g:0x8d8276,w:0xf4ece0,k:0xffc76a,s:0xf2a48c,kw:0xb9ab98,cm:0x9a8f80,a:0xff4b3e,fr:0xffffff},cream:{f:0xffe08a,g:0x938a7e,w:0xf3e6d0,k:0xfff1b8,s:0xe9b8a0,kw:0xbdb2a2,cm:0x9e9486,a:0xff5a36,fr:0xffffff},
+ cold:{f:0x9fe0ff,g:0x7d8798,w:0xe6eefc,k:0x8fc2ff,s:0xb7d3ff,kw:0x9aa7bd,cm:0x7f8aa0,a:0xff4f6d,fr:0xffffff},rose:{f:0xffd36b,g:0x95848a,w:0xfbe9ef,k:0xff8fa8,s:0xffc2cf,kw:0xb8a0a8,cm:0x9a8288,a:0xff3d6b,fr:0xffffff}};
+let PK=U.opt('pal','auto');if(!PALS[PK])PK=U.pick(['warm','cream','warm','rose','cold'],3);const PAL=PALS[PK];
+// ---- строки песни → код (как в 19, свои формы) ----
+const strip=w=>String(w).replace(/[^\p{L}\p{N}']/gu,'');const lc=w=>w.toLowerCase();const cap=w=>w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w;
+const FORMS=U.shuffle([0,1,2,3,0,2],5);
+function code(ws,i){const P=(s,c,w=-1)=>({s,c,w});const n=ws.length;const id=(k,c,first)=>P(first?lc(ws[k]):cap(ws[k]),c,k);
+ const camel=(a,b,c)=>{const r=[];for(let k=a;k<=b;k++){const q=id(k,c,k==a);if(k>a)q.j=1;r.push(q)}return r};
+ if(n==1)return[id(0,'w',1),P(';','kw')];
+ if(n==2)return[id(0,'w',1),P('.','kw'),id(1,'w',1),P('();','kw')];
+ const f=FORMS[i%FORMS.length];
+ if(f==0)return[id(0,'w',1),P('.','kw'),...camel(1,n-2,'w'),P('(','kw'),id(n-1,'k',1),P(');','kw')];
+ if(f==1){const r=[...camel(0,1,'w'),P(' = "','kw')];for(let k=2;k<n;k++){if(k>2)r.push(P(' ','s'));r.push(P(ws[k],k==n-1?'k':'s',k))}return r.concat([P('";','kw')])}
+ if(f==2){const r=[id(0,'w',1),P('?.','kw'),id(1,'w',1),P('(','kw')];for(let k=2;k<n;k++){if(k>2)r.push(P(', ','kw'));r.push(id(k,k==n-1?'k':'w',1))}return r.concat([P(');','kw')])}
+ return[P('return ','kw'),...camel(0,n-2,'w'),P('(','kw'),id(n-1,'k',1),P(');','kw')]}
+const ROWS=[],LINES=[];let row=0;
+ROWS.push({n:row++,a:0,b:0,ind:0,p:[{s:'/* '+(S.title||'песня').toLowerCase().replace(/\s+/g,'_').slice(0,22)+' */',c:'cm',a:0,b:0,w:-1}],li:-1,hdr:1});row++;
+S.lines.forEach((l,i)=>{const wt=U.wordTimes(l).map(x=>({w:strip(x.w),t:x.t,e:x.e})).filter(x=>x.w);const ws=wt.map(x=>x.w);
+ if(i>0&&(l.t-S.lines[i-1].e>1.1))row++;
+ const pc=ws.length?code(ws,i):[{s:'// '+U.clean(l.text),c:'cm',w:-1}];const pr=U.paren(l.text);if(pr)pc.push({s:'  // '+pr,c:'cm',w:-1});
+ pc.forEach((p,j)=>{const n=pc[j+1];if(p.w>=0&&p.c=='w'&&n&&/^(\(|\?\.)/.test(n.s))p.c='f'});   // имя перед скобкой — «функция», жёлтым
+ let pos=0;const keys=[[0,l.t]];pc.forEach(p=>{p.a=pos;pos+=p.s.length;p.b=pos;if(p.w>=0)keys.push([pos,Math.max(keys[keys.length-1][1]+.01,wt[p.w].e)])});
+ keys.push([pos,Math.max(keys[keys.length-1][1]+.08,Math.min(l.e-.05,keys[keys.length-1][1]+.25))]);
+ const rows=[];let cur={a:0,ind:0,p:[]},len=0;
+ pc.forEach(p=>{if(len+p.s.length>MAXC&&cur.p.length&&len>6&&p.w>=0&&!p.j){cur.b=cur.p[cur.p.length-1].b;rows.push(cur);cur={a:cur.b,ind:2,p:[]};len=0}cur.p.push(p);len+=p.s.length});cur.b=pos;rows.push(cur);
+ rows.forEach(r=>{r.n=row++;r.li=i;ROWS.push(r)});
+ let kwi=-1;ws.forEach((w,k)=>{if(kwi<0||w.length>ws[kwi].length)kwi=k});const kp=pc.find(p=>p.c=='k')||pc.find(p=>p.w==kwi);
+ LINES.push({l,i,keys,rows,pos,wt,rep:U.isRepeat(l),kp,kt:kp&&kp.w>=0?wt[kp.w]:null})});
+const lastE=S.lines[S.lines.length-1].e;const DUR=Math.max(S.dur,lastE+1.4);
+const typedAt=(L,t)=>{const k=L.keys;if(t<=k[0][1])return t>=L.l.t-.02?0:-1;for(let j=1;j<k.length;j++)if(t<k[j][1]){const u=(t-k[j-1][1])/(k[j][1]-k[j-1][1]);return Math.floor(k[j-1][0]+(k[j][0]-k[j-1][0])*u+1e-6)}return L.pos};
+// момент появления каждого символа (для «вырастания» буквы)
+function charTime(L,ci){const k=L.keys;for(let j=1;j<k.length;j++)if(ci<k[j][0]){const u=(ci-k[j-1][0])/Math.max(1,k[j][0]-k[j-1][0]);return k[j-1][1]+(k[j][1]-k[j-1][1])*u}return k[k.length-1][1]}
+function caretAt(t){let L=null;for(const x of LINES)if(t>=x.l.t-.02)L=x;if(!L)return{x:ROWS[0].p[0].s.length*ADV,n:0,L:null};
+ const c=Math.max(0,typedAt(L,t));let r=L.rows[0];for(const q of L.rows)if(c>=q.a)r=q;return{x:(r.ind+c-r.a)*ADV,n:r.n,L,c,ind:r.ind}}
+const CUT=[];   // рывков нет — камера плывёт (см. camAt)
+// ---- 3D ----
+const WHITE=new THREE.Color(0xffffff);let cam2,NUMS=[],DECO=[],BANDS=[],DUST=null,R,scene,cam,rt,post,postScene,postCam,surf,sun,caret,tagM,glyphCache={},CHARS=[],ov,ox,texImg=null,introImg=null;
+function b64ToBuf(b){const s=atob(b);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
+const FONT=opentype.parse(b64ToBuf(window.FONT_PLEX_B64));
+function glyphGeo(ch){if(glyphCache[ch]!==undefined)return glyphCache[ch];const path=FONT.getPath(ch,0,0,EM);const sp=new THREE.ShapePath();
+ for(const c of path.commands){if(c.type=='M')sp.moveTo(c.x,-c.y);else if(c.type=='L')sp.lineTo(c.x,-c.y);else if(c.type=='Q')sp.quadraticCurveTo(c.x1,-c.y1,c.x,-c.y);else if(c.type=='C')sp.bezierCurveTo(c.x1,-c.y1,c.x2,-c.y2,c.x,-c.y)}
+ const shapes=sp.toShapes(false);if(!shapes.length)return glyphCache[ch]=null;
+ const g=new THREE.ExtrudeGeometry(shapes,{depth:.11,bevelEnabled:true,bevelThickness:.022,bevelSize:.014,bevelSegments:2,curveSegments:5});g.translate(0,.26,0);   // строка лежит на базовой линии
+ return glyphCache[ch]=g}
+const MAT={};function mat(key,col){if(MAT[key])return MAT[key];const c=new THREE.Color(col),side=c.clone().multiplyScalar(.32);
+ return MAT[key]=[new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.04}),new THREE.MeshStandardMaterial({color:side,roughness:.7,metalness:0})]}
+function matGlow(col){if(MAT.glow)return MAT.glow;const c=new THREE.Color(col);return MAT.glow=[new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.55,roughness:.35}),mat('k',col)[1]]}
+function loadImg(src){return new Promise(r=>{const im=new Image();im.onload=()=>im.decode().then(()=>r(im),()=>r(im));im.onerror=()=>r(null);im.src=src})}
+// своя «кора», если клипа нет (превью без клипов): полосы шума
+function barkCanvas(){const c=document.createElement('canvas');c.width=1024;c.height=1024;const x=c.getContext('2d');const r=U.rng(77);x.fillStyle='#5a4234';x.fillRect(0,0,1024,1024);
+ for(let i=0;i<900;i++){const y=r()*1024,h=2+r()*14,l=60+r()*400,X=r()*1024,v=40+r()*90;x.fillStyle='rgba('+(v+40)+','+(v+18)+','+v+','+(.25+r()*.5)+')';x.fillRect(X,y,l,h)}
+ for(let i=0;i<260;i++){const y=r()*1024,X=r()*1024;x.fillStyle='rgba(15,10,8,'+(.3+r()*.5)+')';x.fillRect(X,y,30+r()*200,3+r()*10)}return c}
+// атлас символов: Plex Mono Bold, белый символ + мягкая тень (цвет — через material.color)
+const FS=110,CW=96,CH=150,BX=15,BY=106;let ATL=null;
+async function makeAtlas(){try{const ff=new FontFace('PlexB',b64ToBuf(window.FONT_PLEX_B64));await ff.load();document.fonts.add(ff)}catch(e){}
+ const set=new Set('0123456789');ROWS.forEach(r=>r.p.forEach(p=>{for(const ch of p.s)set.add(ch)}));const chars=[...set],cols=32,rows=Math.ceil(chars.length/cols);
+ const c=document.createElement('canvas');c.width=cols*CW;c.height=rows*CH;const x=c.getContext('2d');x.font='700 '+FS+'px PlexB, "IBM Plex Mono", monospace';x.textBaseline='alphabetic';
+ const pos={};chars.forEach((ch,i)=>{const X=(i%cols)*CW,Y=Math.floor(i/cols)*CH;pos[ch]=[X,Y];x.save();x.beginPath();x.rect(X,Y,CW,CH);x.clip();
+  x.shadowColor='rgba(0,0,0,.75)';x.shadowBlur=9;x.shadowOffsetX=3;x.shadowOffsetY=6;x.fillStyle='#fff';x.fillText(ch,X+BX,Y+BY);x.shadowColor='transparent';x.fillText(ch,X+BX,Y+BY);x.restore()});
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.generateMipmaps=true;return ATL={t,pos,W:c.width,H:c.height,geo:{}}}
+function glyphQuad(A,ch,x,y,col,sc){const q=A.pos[ch];if(!q)return null;let g=A.geo[ch];
+ if(!g){g=new THREE.PlaneGeometry(CW/FS,CH/FS);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,(q[0]+uv.getX(i)*CW)/A.W,1-(q[1]+(1-uv.getY(i))*CH)/A.H)}A.geo[ch]=g}
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:A.t,color:new THREE.Color(col),transparent:true,depthWrite:false}));m.scale.setScalar(sc);m.userData={ch,x,y,sc};
+ m.position.set(x+(CW/FS/2-BX/FS)*sc,y+.26+(BY/FS-CH/FS/2)*sc,.01);scene.add(m);return m}
+async function init(){
+ const dpr=U.DPR;R=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(dpr);R.setSize(W,H,false);
+ R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.NoToneMapping;
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x1d1a18);scene.fog=MOOD=='snap'?new THREE.Fog(0x1d1a18,TU.dist*2.4,TU.dist*6):new THREE.Fog(0x1d1a18,9,26);
+ cam=new THREE.PerspectiveCamera(MOOD=='snap'?TU.fov:50,W/H,.1,160);cam2=cam.clone();
+ // света нет: фото уже снято со своим светом, буквы «напечатаны» на нём (без игровой 3D-подсветки)
+ sun=new THREE.Object3D();sun.target=new THREE.Object3D();
+ // фактура и обложка — клипы pixabay.py (tex — p00, intro — с флагом intro)
+ const px=window.CLIPS_PX||[];const tx=px.find(c=>c&&c.d&&!c.intro);const ic=px.find(c=>c&&c.intro);
+ texImg=tx?await loadImg('clips/'+tx.d+'/0001.jpg'):null;introImg=ic?await loadImg('clips/'+ic.d+'/0001.jpg'):texImg;
+ let tsrc=texImg||barkCanvas();
+ // одно большое фото без повторов: ширина TU.pw, высота по пропорциям; если рядов больше — зеркальное продолжение вниз
+ let rot=0;{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.drawImage(tsrc,0,0,96,96);const d=x.getImageData(0,0,96,96).data;const Y=(i,j)=>d[(j*96+i)*4]+d[(j*96+i)*4+1]+d[(j*96+i)*4+2];let gx=0,gy=0;
+  for(let j=1;j<95;j++)for(let i=1;i<95;i++){gx+=Math.abs(Y(i+1,j)-Y(i-1,j));gy+=Math.abs(Y(i,j+1)-Y(i,j-1))}rot=gx>gy*1.15?1:0}   // перепады по x сильнее → волокна вертикальные
+ window.__ROT=rot;if(rot){const c=document.createElement('canvas');c.width=tsrc.height;c.height=tsrc.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(tsrc,0,0);tsrc=c}
+ const tex=new THREE.Texture(tsrc);tex.needsUpdate=true;tex.wrapS=THREE.ClampToEdgeWrapping;tex.wrapT=THREE.MirroredRepeatWrapping;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+ const iw=tsrc.width||1024,ih=tsrc.height||1024,SW=TU.pw,PH=SW*ih/iw,SH=Math.max(PH,row*LH+30);tex.repeat.set(1,SH/PH);
+ let tk=1;if(MOOD=='snap'){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(tsrc,0,0,32,32);const d=x.getImageData(0,0,32,32).data;let m=0;for(let i=0;i<d.length;i+=4)m+=(.299*d[i]+.587*d[i+1]+.114*d[i+2])/255;m/=d.length/4;tk=clamp(Math.pow(TU.texL/Math.max(.05,m),1.6),.25,1.6)}
+ surf=new THREE.Mesh(new THREE.PlaneGeometry(SW,SH),new THREE.MeshBasicMaterial({map:tex,color:new THREE.Color(tk,tk,tk)}));
+ surf.position.set(SW/2-TU.pw*.2,-SH/2+16,0);scene.add(surf);
+ // буквы: плоские «напечатанные» символы из атласа (мягкая тень запечена), видимость — по времени символа
+ const atlas=await makeAtlas();
+ ROWS.forEach(r=>{const L=r.hdr?null:LINES[r.li];let col=r.ind;
+  for(const p of r.p)for(let j=0;j<p.s.length;j++,col++){const ch=p.s[j];if(ch==' ')continue;const m=glyphQuad(atlas,ch,col*ADV,-r.n*LH,PAL[p.c]||PAL.w,1);if(!m)continue;
+   const base=new THREE.Color(PAL[p.c]||PAL.w);
+   CHARS.push({m,L,ci:p.a+j,p,t:L?charTime(L,p.a+j+1):-1,base,mat:m.material,x0:col*ADV,y0:-r.n*LH})}});
+ // номера рядов слева — мелкие плоские цифры
+ ROWS.forEach(r=>{if(r.hdr)return;const L=LINES[r.li];const s=String(r.n+1);for(let j=0;j<s.length;j++){const m=glyphQuad(atlas,s[j],-1.7+j*ADV*.62,-r.n*LH+.08,PAL.g,.62);if(m)NUMS.push({m,t:charTime(L,r.a)})}});
+ // украшения ключевого слова по кругу: свечение / капсула / рамка-плёнка (как выделения в коде)
+ const rr=(w,h,r)=>{const s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);return s};
+ const stripTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.fillStyle='#120f0d';x.fillRect(0,0,512,128);x.fillStyle='#d8d0c4';for(let i=0;i<512;i+=32){x.fillRect(i+8,10,16,12);x.fillRect(i+8,106,16,12)}const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t})();
+ LINES.forEach(L=>{if(!L.kp||!L.kt||L.i%3==0)return;const r=L.rows.find(q=>q.p.includes(L.kp));if(!r)return;const len=L.kp.s.length,x0=(r.ind+L.kp.a-r.a)*ADV,w=len*ADV+.42,cx=x0+len*ADV/2-.03,cy=-r.n*LH+.4;let m;
+  if(L.i%3==1){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*.98/(w+.2));const x=c.getContext('2d');x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10;x.shadowOffsetY=4;x.strokeStyle='#e9e3da';x.lineWidth=c.height*.07;x.beginPath();x.roundRect(14,14,c.width-28,c.height-28,(c.height-28)/2);x.stroke();const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;m=new THREE.Mesh(new THREE.PlaneGeometry(w+.2,.98+.2*0),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.position.z=.012}
+  else{const tx=stripTex.clone();tx.needsUpdate=true;tx.repeat.set(w/1.1,1);m=new THREE.Mesh(new THREE.PlaneGeometry(w+.2,1.12),new THREE.MeshBasicMaterial({map:tx}));m.position.z=.006;}
+  m.position.x=cx;m.position.y=cy;scene.add(m);DECO.push({m,L})});
+ // лента «слово слово слово» под строкой, где слово повторяется
+ LINES.forEach(L=>{const ws=U.words(L.l.text).map(w=>w.toLowerCase());const cnt={};ws.forEach(w=>{if(w.length>2)cnt[w]=(cnt[w]||0)+1});const w=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];if(!w||cnt[w]<2)return;
+  const c=document.createElement('canvas');c.width=1024;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(14,11,10,.92)';x.fillRect(0,0,1024,64);x.fillStyle='#bdb3a6';x.font='600 34px "IBM Plex Mono", monospace';x.textBaseline='middle';
+  for(let X=12;X<1024;X+=(w.length+3)*21)x.fillText(w,X,33);const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.repeat.set(3,1);
+  const r=L.rows[L.rows.length-1];const m=new THREE.Mesh(new THREE.PlaneGeometry(30,.46),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.position.set(8,-r.n*LH-.62,.004);scene.add(m);BANDS.push({m,t,L})});
+ // пылинки в воздухе над поверхностью (глубина кадра)
+ {const n=260,r=U.rng(91),pos=new Float32Array(n*3);DUST={base:[],g:new THREE.BufferGeometry()};for(let i=0;i<n;i++)DUST.base.push([r()*24-4,-r()*(row*LH+6)+3,.4+r()*3.2,r()*6.3]);
+  DUST.g.setAttribute('position',new THREE.BufferAttribute(pos,3));scene.add(new THREE.Points(DUST.g,new THREE.PointsMaterial({color:0xfff0dc,size:.035,transparent:true,opacity:.55,depthWrite:false})))}
+ caret=new THREE.Mesh(new THREE.PlaneGeometry(.5,.82),new THREE.MeshBasicMaterial({color:PAL.a,transparent:true,depthWrite:false}));scene.add(caret);
+ // метка с именем — плашка-«пилюля» на поверхности рядом с кареткой
+ const tc=document.createElement('canvas');tc.width=512;tc.height=128;const tx2=tc.getContext('2d');const nm=(U.artist||U.title||'я').split(/[,&]| feat| ft\.?/i)[0].trim().toLowerCase().slice(0,12);
+ tx2.fillStyle='rgba(12,10,9,.82)';tx2.beginPath();tx2.roundRect(4,24,504,80,40);tx2.fill();tx2.strokeStyle='#'+new THREE.Color(PAL.a).getHexString();tx2.lineWidth=6;tx2.stroke();
+ tx2.fillStyle=tx2.strokeStyle;tx2.beginPath();tx2.arc(56,64,12,0,7);tx2.fill();tx2.font='700 46px "IBM Plex Mono", monospace';tx2.fillText(nm,86,80);
+ const tt=new THREE.CanvasTexture(tc);tt.encoding=THREE.sRGBEncoding;tagM=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.375),new THREE.MeshBasicMaterial({map:tt,transparent:true}));tagM.visible=TAG;scene.add(tagM);
+ // пост: глубина резкости по буферу глубины + рамка объектива, зерно, цветное двоение по краям
+ rt=new THREE.WebGLRenderTarget(W*dpr,H*dpr,{samples:0});rt.depthTexture=new THREE.DepthTexture(W*dpr,H*dpr);rt.texture.encoding=THREE.sRGBEncoding;
+ post=new THREE.ShaderMaterial({uniforms:{tC:{value:rt.texture},tD:{value:rt.depthTexture},near:{value:.1},far:{value:160},focus:{value:6},amt:{value:DOF?1:0},seed:{value:0},lens:{value:LENS?1:0},res:{value:new THREE.Vector2(W*dpr,H*dpr)},extra:{value:0},mb:{value:new THREE.Vector2()},dofk:{value:MOOD=='snap'?TU.dofk:2.4},con:{value:MOOD=='snap'?TU.con:1},sat:{value:MOOD=='snap'?TU.sat:1},bri:{value:MOOD=='snap'?TU.bri:0},gr:{value:MOOD=='snap'?TU.grain:.06},vig:{value:MOOD=='snap'?TU.vig:.55},tint:{value:MOOD=='snap'?TU.tint:0}},
+  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:document.getElementById('post-fs').textContent});
+ postScene=new THREE.Scene();postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post));
+ ov=document.getElementById('ov');ox=U.canvas('ov',W,H)}
+// ---- камера ----
+// ⚡ snap (как у автора): камера СТОИТ, пока поётся кусок фразы, и за 1–2 кадра перескакивает (смаз по направлению) на новый ракурс,
+// когда текущее слово подходит к краю, начинается новый ряд или план держится слишком долго. Каждый план строится так, чтобы
+// ВСЁ текущее слово было в кадре и в фокусе (проверка проекцией). План считается заранее — кадр зависит только от t.
+// 🌊 live / 🕊 calm — прежняя плавная пружина.
+const MOOD=(m=>m=='calm'||m=='live'?m:'snap')(U.opt('mood','snap')),MK=MOOD=='calm'?{k:3.2,kx:4.5,pitch:.92,sway:.025,dist:8.6,push:.04}:{k:4.5,kx:7,pitch:.8,sway:.06,dist:7.8,push:.03};
+// настройки «как у автора» (подобраны автотестами; window.TUNE — для стенда подбора)
+const TU=Object.assign({fov:52.316,dist:13.465,pitch:1.116,yaw0:-.3,lead:1.984,minHold:.6,maxHold:1.477,edge:.886,edgeY:.479,snap:.061,yawJ:.155,pitchJ:.033,distJ:.09,rollJ:.116,tyJ:.497,dofk:.795,txJ:.529,drift:.05,mb:2,pw:26,texL:.34,tint:.95,exp:1,con:.65,sat:1.2,bri:0,grain:.035,vig:.5},window.TUNE||{});
+const CHZ=60,CN=Math.ceil((DUR+1)*CHZ)+2,CTX=new Float32Array(CN),CTY=new Float32Array(CN),CYW=new Float32Array(CN);
+if(MOOD!='snap'){const tg=t=>{const c=caretAt(t);const L=c.L;return[Math.max(c.x-1.5,(c.ind||0)*ADV+2.3),-c.n*LH+.9,MOOD=='calm'?0:((L?hash(L.i*3+1):.5)-.5)*.16]};let [x,y,w]=tg(0),vx=0,vy=0,vw=0;const k=MK.k,d=2*Math.sqrt(k),dt=1/CHZ;
+ for(let j=0;j<CN;j++){const g=tg(j/CHZ);vx+=(MK.kx*(g[0]-x)-2*Math.sqrt(MK.kx)*vx)*dt;vy+=(k*(g[1]-y)-d*vy)*dt;vw+=(k*.6*(g[2]-w)-d*.78*vw)*dt;x+=vx*dt;y+=vy*dt;w+=vw*dt;CTX[j]=x;CTY[j]=y;CYW[j]=w}}
+const cAt=(A,t)=>{const f=clamp(t,0,(CN-2)/CHZ)*CHZ,j=Math.floor(f),u=f-j;return A[j]+(A[j+1]-A[j])*u};
+const sine=u=>.5-.5*Math.cos(Math.PI*clamp(u));   // easeInOutSine
+// текущее слово под кареткой: его начало и конец (x) в ряду
+function wordAt(c){if(!c.L)return{x0:0,x1:c.x,y:-c.n*LH};const L=c.L;let r=L.rows[0];for(const q of L.rows)if(c.c>=q.a)r=q;let p=null;for(const q of r.p)if(c.c>=q.a&&c.c<q.b+1)p=q;
+ if(!p)p=r.p[r.p.length-1];const a=Math.max(p.a,r.a),b=Math.min(p.b,r.b);return{x0:(r.ind+a-r.a)*ADV,x1:(r.ind+b-r.a)*ADV,y:-r.n*LH,n:r.n}}
+function place(C,k){const tgt=new THREE.Vector3(k.tx,k.ty,.15),d=k.dist,p=k.pitch,y=k.yaw;
+ C.position.set(tgt.x+Math.sin(y)*d*Math.cos(p),tgt.y-Math.cos(y)*d*Math.cos(p),d*Math.sin(p));C.up.set(0,0,1);C.lookAt(tgt);C.rotateZ(k.roll||0);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();return tgt}
+const V3=new THREE.Vector3();
+function ndc(C,x,y,z){V3.set(x,y,z||0).project(C);return V3}
+function fits(C,w,ex,ey){const a=ndc(C,w.x0,w.y+.1),ax=a.x,ay=a.y;const b=ndc(C,w.x1+ADV*.2,w.y+.75);return Math.max(Math.abs(ax),Math.abs(b.x))<=ex&&Math.max(Math.abs(ay),Math.abs(b.y))<=ey}
+let SHOTS=null;
+function planShots(){SHOTS=[];let cur=null,n=0;const C=cam2;
+ const mk=(t,w)=>{const h=i=>hash(n*7+i)-.5;let sh;
+  for(let tr=0;tr<8;tr++){const j=tr<5?1-tr*.2:0,dm=1+(tr>=5?(tr-4)*.12:0);const cx=Math.max(w.x0+TU.lead,(w.x0+w.x1+ADV)/2);
+   sh={t,tx:cx+h(5)*2*TU.txJ*j,ty:w.y+.45+h(6)*2*TU.tyJ*j,yaw:(TU.yaw0||0)+h(1)*2*TU.yawJ*j,pitch:TU.pitch+h(2)*2*TU.pitchJ*j,dist:TU.dist*(1+h(3)*2*TU.distJ*j)*dm,roll:h(4)*2*TU.rollJ*j,dr:h(8)*2,dz:h(9)*2};
+   place(C,sh);if(fits(C,w,TU.edge*.85,TU.edgeY*.85))break}
+  n++;return sh};
+ for(let t=0;t<=DUR+.5;t+=1/CHZ){const c=caretAt(t),w=wordAt(c);
+  if(!cur){cur=mk(0,w);SHOTS.push(cur);continue}
+  const held=t-cur.t;place(C,cur);const ok=fits(C,w,TU.edge,TU.edgeY),bad=!fits(C,w,.97,.9);
+  const newRow=c.n!==cur.n;cur.n=cur.n===undefined?c.n:cur.n;
+  if(t>DUR-1.7)continue;   // в конце камера стоит (уход в обложку)
+  if((!ok&&held>=TU.minHold)||bad||(held>=TU.maxHold&&c.L&&t<c.L.l.e)){cur=mk(t,w);cur.n=c.n;SHOTS.push(cur)}}}
+function shotAt(t){let i=0;for(let j=1;j<SHOTS.length;j++)if(SHOTS[j].t<=t)i=j;return i}
+function camAt(t){const c=caretAt(t);
+ if(MOOD!='snap')return{tx:cAt(CTX,t),ty:cAt(CTY,t),yaw:cAt(CYW,t)+Math.sin(t*.21)*MK.sway,pitch:MK.pitch+Math.sin(t*.17)*MK.sway*.35,dist:MK.dist-Math.min(1.4,t*MK.push)+Math.sin(t*.13)*.25,roll:MOOD=='calm'?0:Math.sin(t*.19)*.018,c,snapping:0};
+ if(!SHOTS)planShots();const i=shotAt(t),S1=SHOTS[i],S0=SHOTS[Math.max(0,i-1)],u=i?clamp((t-S1.t)/TU.snap):1,e=u*u*(3-2*u);
+ const L=(k)=>S0[k]+(S1[k]-S0[k])*e;const h=t-S1.t;   // внутри плана — еле заметный дрейф (рука оператора)
+ return{tx:L('tx')+h*TU.drift*S1.dr,ty:L('ty')+h*TU.drift*.4*S1.dz,yaw:L('yaw'),pitch:L('pitch'),dist:L('dist')-h*TU.drift*1.5,roll:L('roll'),c,snapping:u<1?1:0}}
+// проверка читаемости (для автотестов): все буквы текущего слова в кадре и в фокусе
+window.__read=t=>{const k=camAt(t);const tgt=place(cam2,k);const focus=cam2.position.distanceTo(tgt);const c=k.c;if(!c.L)return null;const w=wordAt(c);
+ let n=0,inF=0,sh=0,px=0,ctx=0,rn=0,un=0,uv=0;for(const g of CHARS){if(!g.L||t<g.t)continue;const dr=Math.round((g.y0-w.y)/LH);const up=dr>=1&&dr<=3;if(g.L!==c.L&&!up)continue;const x=g.x0,y=g.y0;
+  const a=ndc(cam2,x,y+.05),ax=a.x,ay=a.y,b=ndc(cam2,x+ADV*.9,y+.75),bx=b.x,by=b.y;const vis=Math.max(Math.abs(ax),Math.abs(bx))<.94&&Math.max(Math.abs(ay),Math.abs(by))<.94;
+  V3.set(x+.3,y+.35,0);const d=cam2.position.distanceTo(V3);const sharp=clamp(Math.abs(d-focus)/focus*(MOOD=='snap'?TU.dofk:2.4))*(DOF?1:0)*14<4.5;
+  if(up){un++;if(vis&&sharp)uv++;continue}if(Math.abs(y-w.y)<.01){rn++;if(vis&&sharp)ctx++}
+  if(x<w.x0-.01||x>w.x1+.01||Math.abs(y-w.y)>.01)continue;n++;if(vis)inF++;if(sharp)sh++;px+=Math.abs(by-ay)*H/2}
+ // «пустота»: верхние углы кадра смотрят выше поверхности или дальше тумана
+ let sky=0;for(const X of[-1,1,0]){V3.set(X,1,.5).unproject(cam2);const dir=V3.sub(cam2.position).normalize();if(dir.z>=-1e-4)sky=1;else{const l=-cam2.position.z/dir.z;if(l>(MOOD=='snap'?TU.dist*3.2:16))sky=1}}
+ return{n,inF,sh,px:n?px/n:0,ctx:rn?ctx/rn:1,up:un?uv/un:1,sky,snap:k.snapping,shots:SHOTS?SHOTS.length:0}};
+window.__mv=t=>{const tg=place(cam2,camAt(t)),X=tg.x,Y=tg.y;const a=ndc(cam2,X,Y,.15),ax=a.x,ay=a.y;place(cam2,camAt(t-1/30));const b=ndc(cam2,X,Y,.15);return Math.hypot((ax-b.x)/2,(ay-b.y)/2*H/W)*30};
+function render(t){
+ const k=camAt(t);if(MOOD!='snap')k.yaw+=Math.sin(t*.7)*.08*(MK.sway/.07)*.4;
+ const tgt=place(cam,k);
+ // смаз движения: куда сместилась середина кадра за 1/60 с (как выдержка плёночной камеры)
+ let mx=0,my=0;if(MOOD=='snap'&&TU.mb>0){const k0=camAt(t-1/60);place(cam2,k0);const a=ndc(cam,tgt.x,tgt.y,.15),ax=a.x,ay=a.y,b=ndc(cam2,tgt.x,tgt.y,.15);mx=(ax-b.x)*.5*TU.mb;my=(ay-b.y)*.5*TU.mb;const l=Math.hypot(mx,my);if(l>.3){mx*=.3/l;my*=.3/l}}
+ post.uniforms.mb.value.set(mx,my);
+ sun.position.set(tgt.x-6,tgt.y+5,7.5);sun.target.position.copy(tgt);sun.target.updateMatrixWorld();
+ // символы: проявляются мягко (0,45 с — прозрачность, лёгкий подъём из поверхности), свежее слово белое и плавно перетекает в свой цвет
+ for(const g of CHARS){if(!g.L){g.m.visible=true;continue}const u=(t-g.t+.02)/(MOOD=='snap'?.1:.45);g.m.visible=u>0;if(u<=0)continue;const e=sine(u);
+  g.m.scale.setScalar(1+.18*(1-e));
+  const we=g.p.w>=0&&g.L.wt[g.p.w]?g.L.wt[g.p.w].e:g.t,fr=1-sine((t-we-.15)/.6);const gl=g.L.i%3==0&&g.p===g.L.kp&&g.L.kt?Math.sin(Math.PI*clamp((t-g.L.kt.t+.1)/1.6)):0;
+  const f=g.mat;f.color.copy(g.base).lerp(WHITE,clamp(fr));if(gl>0)f.color.lerp(WHITE,gl*.35);f.opacity=e}
+ for(const n of NUMS){n.m.visible=t>=n.t-.01;n.m.material.opacity=1}
+ for(const d of DECO){const u=(t-d.L.kt.t+.05)/.6;d.m.visible=u>0;if(u>0){const e=sine(u);d.m.scale.set(.96+.04*e,.96+.04*e,1);d.m.material.transparent=e<.999;d.m.material.opacity=e}}
+ for(const b of BANDS){const e=sine((t-b.L.l.t-.2)/.7)*(1-sine((t-b.L.l.e-2.6)/.8));b.m.visible=e>0;b.m.material.opacity=e;if(e>0)b.t.offset.x=-((t-b.L.l.t)*.05)%1}
+ {const p=DUST.g.attributes.position;for(let i=0;i<DUST.base.length;i++){const q=DUST.base[i];p.setXYZ(i,q[0]+Math.sin(t*.3+q[3])*.25,q[1]+Math.cos(t*.23+q[3])*.2,q[2]+Math.sin(t*.4+q[3]*2)*.15)}p.needsUpdate=true}
+ const idle=k.c.L&&t>k.c.L.l.e&&(!LINES[k.c.L.i+1]||t<LINES[k.c.L.i+1].l.t);const blink=idle?.35+.65*(.5+.5*Math.cos(t*4.4)):1;caret.material.transparent=true;caret.material.opacity=blink*(1-sine((t-(DUR-1.6))/.8));
+ caret.position.set(k.c.x+.3,-k.c.n*LH+.62,.02);caret.visible=t<DUR-.8;tagM.position.set(k.c.x+.95,-k.c.n*LH-.5,.02);tagM.visible=TAG&&t<DUR-.8;tagM.material.opacity=1-sine((t-(DUR-1.6))/.8);
+ // пост
+ post.uniforms.focus.value=cam.position.distanceTo(tgt);post.uniforms.seed.value=Math.floor(t*24)%97;post.uniforms.extra.value=0;
+ R.setRenderTarget(rt);R.render(scene,cam);R.setRenderTarget(null);R.render(postScene,postCam);
+ drawOv(t)}
+// обложка → нырок (начало), назад в обложку (конец, последний кадр = первый); лучи при нырке
+function drawOv(t){const x=ox;x.clearRect(0,0,W,H);if(!INTRO_ON||!introImg)return;const t1=clamp(S.lines[0].t+.6,.9,1.4),o0=DUR-1.6;let op=0,sc=1.0;
+ if(t<t1){op=1-sine(t/t1);sc=1+.08*sine(t/t1)}else if(t>=o0){const u=(t-o0)/1.0;op=sine(u);sc=1.08-.08*sine(u)}
+ if(op<=0)return;x.save();x.globalAlpha=op;const iw=introImg.width,ih=introImg.height,s=Math.max(W/iw,H/ih)*sc;x.drawImage(introImg,W/2-iw*s/2,H*.46-ih*s*.46,iw*s,ih*s);x.restore();
+ const tu=sine((t-(DUR-1.0))/.5)*(1-sine((t-(DUR-.45))/.4));if(tu>0){x.globalAlpha=tu*op;x.font='800 30px "IBM Plex Mono", monospace';x.textAlign='center';x.fillStyle='#fff';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=12;
+  x.fillText(((U.title||'')+(U.artist?'  ·  '+U.artist:'')).toLowerCase().slice(0,48),W/2,H-150);x.globalAlpha=1;x.shadowBlur=0}}
+// выгрузка сцены для Blender (tools/codevideo/blender): символы, времена, цвета, камера по кадрам — Blender строит то же самое в настоящем 3D
+window.__export=(fps=30)=>{const ch=CHARS.map(g=>({c:g.m.userData.ch||'',x:g.x0,y:g.y0,t:g.t,col:'#'+g.base.getHexString(),we:g.L&&g.p.w>=0&&g.L.wt[g.p.w]?g.L.wt[g.p.w].e:g.t,glow:g.L&&g.L.i%3==0&&g.p===g.L.kp&&g.L.kt?g.L.kt.t:-1}));
+ const nums=NUMS.map(n=>({c:n.m.userData.ch,x:n.m.userData.x,y:n.m.userData.y,t:n.t}));
+ const fr=[];for(let i=0;i*1/fps<=DUR;i++){const t=i/fps,k=camAt(t);const tg=place(cam2,k);fr.push({m:cam2.matrixWorld.toArray().map(v=>+v.toFixed(5)),f:+cam2.position.distanceTo(tg).toFixed(4),cx:+(k.c.x).toFixed(3),cy:+(-k.c.n*LH).toFixed(3),cv:(t<DUR-.8)?1:0})}
+ return{fps,dur:DUR,fov:cam2.fov,aspect:W/H,adv:ADV,lh:LH,pw:TU.pw,surf:[surf.position.x,surf.position.y,surf.geometry.parameters.width,surf.geometry.parameters.height],tk:surf.material.color.r,caret:'#'+new THREE.Color(PAL.a).getHexString(),rot:window.__ROT||0,gray:'#'+new THREE.Color(PAL.g).getHexString(),chars:ch,nums,frames:fr}};
+window.render=render;
+</script>
+<script type="x-shader/x-fragment" id="post-fs">
+uniform sampler2D tC;uniform sampler2D tD;uniform float near,far,focus,amt,seed,lens,extra,dofk,con,sat,bri,gr,vig,tint;uniform vec2 res,mb;varying vec2 v;
+float lin(float z){float n=z*2.-1.;return 2.*near*far/(far+near-n*(far-near));}
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+seed*7.13)*43758.5453);}
+void main(){float d=lin(texture2D(tD,v).r);float coc=clamp(abs(d-focus)/focus*dofk,0.,1.)*amt;coc=max(coc,extra*.32);
+ vec2 px=1./res;float rad=coc*14.;vec3 c=vec3(0.);float wsum=0.;
+ for(int i=0;i<24;i++){float a=float(i)*2.39996;float r=sqrt(float(i)/24.)*rad;vec2 o=vec2(cos(a),sin(a))*r*px;if(extra>0.01)o.x*=1.+extra*2.;o+=mb*(float(i)/23.-.5);vec3 s=texture2D(tC,v+o).rgb;float wt=1.+dot(s,vec3(.3))*2.;c+=s*wt;wsum+=wt;}
+ c/=wsum;
+ vec2 q=v-.5;float r2=dot(q*vec2(.62,1.),q*vec2(.62,1.));
+ if(lens>.5){vec2 e=abs(v-.5)*res-(res*.5-vec2(70.));float rr=length(max(e,0.))-58.;c*=1.-smoothstep(-2.,2.,rr);}
+ float lu=dot(c,vec3(.299,.587,.114));c=mix(vec3(lu),c,sat);c=(c-.5)*con+.5+bri;c*=mix(vec3(1.),vec3(1.1,1.,.82),tint);
+ c*=1.-smoothstep(.12,.55,r2)*vig;c+=(h(v*res)-.5)*gr;
+ gl_FragColor=vec4(c,1.);}
+</script>
+<script>init().then(()=>{render(0);window.READY=1});</script>
+</body></html>

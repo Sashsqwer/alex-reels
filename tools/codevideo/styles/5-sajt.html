@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#111}
+body{font-family:Inter,sans-serif}
+#world{position:absolute;inset:0;perspective:1600px;background:radial-gradient(90% 60% at 50% 40%,#2a2233,#0b0a0d)}
+#win{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:50% 40%;overflow:hidden;background:#f6f1ea;box-shadow:0 40px 120px rgba(0,0,0,.6)}
+#bar{position:absolute;left:0;top:0;width:720px;height:110px;background:#ebe5dc;z-index:5;border-bottom:1px solid #d8d0c4}
+#url{position:absolute;left:30px;top:44px;width:660px;height:50px;border-radius:25px;background:#fff;font-size:22px;color:#333;padding:12px 24px;font-weight:500}
+#url b{color:#999;font-weight:500}
+#page{position:absolute;left:0;top:110px;width:720px}
+.sec{position:absolute;left:0;width:720px;padding:0 44px}
+.nav{display:flex;justify-content:space-between;align-items:center;height:90px;font-weight:800;font-size:24px}
+.nav i{font-style:normal;font-weight:500;font-size:20px;color:#555;margin-left:24px}
+.h1{font-family:'Instrument Serif',serif;font-size:104px;line-height:.92;letter-spacing:-2px;color:#16131a}
+.h1 em{color:#e8336d}
+.btn{display:inline-block;margin-top:34px;background:#16131a;color:#fff;font-weight:700;font-size:26px;padding:22px 34px;border-radius:40px}
+.btn.pk{background:#e8336d}
+.lbl{font-size:18px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#e8336d}
+.cards{display:flex;gap:18px;margin-top:30px}
+.cd{flex:1;background:#fff;border-radius:24px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.cd .n{font-size:64px;font-weight:900;color:#16131a}.cd .s{font-size:18px;color:#777;margin-top:4px}
+.price{background:#16131a;color:#fff;border-radius:32px;padding:40px;margin-top:20px;position:relative;overflow:hidden}
+.price .tag{position:absolute;right:30px;top:30px;background:#ff6a2b;border-radius:20px;padding:8px 16px;font-weight:800;font-size:18px}
+.price .pn{font-size:96px;font-weight:900}
+.price .ps{font-size:22px;color:#bbb}
+.form{background:#fff;border-radius:28px;padding:30px;margin-top:24px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.ta{border:2px solid #e2dbd0;border-radius:18px;height:170px;padding:20px;font-size:30px;font-weight:600;color:#16131a}
+.cnt{font-size:20px;color:#999;margin-top:12px;display:flex;justify-content:space-between}
+.mq{position:absolute;left:0;width:720px;height:120px;background:#e8336d;overflow:hidden;transform:rotate(-4deg)}
+.mq div{position:absolute;top:18px;white-space:nowrap;font-weight:900;font-size:76px;color:#fff;letter-spacing:-2px}
+.mq.b{background:#16131a}
+#mouse{position:absolute;width:40px;height:52px;z-index:9}
+#ripple{position:absolute;border:3px solid #e8336d;border-radius:50%;z-index:8;opacity:0}
+.cur{display:inline-block;width:4px;height:.85em;background:#e8336d;vertical-align:-4px;margin-left:3px}
+#toast{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:#16131a;color:#fff;border-radius:20px;padding:18px 28px;font-size:24px;font-weight:700;z-index:7;opacity:0;white-space:nowrap}
+</style></head><body>
+<div id="world"><div id="win">
+ <div id="bar"><div id="url"><b>localhost:3000/</b><span id="slug">song</span></div></div>
+ <div id="page"></div>
+ <div id="toast">✓ отправлено</div>
+</div></div>
+<svg id="mouse" viewBox="0 0 34 44" style="position:absolute"><path d="M2 2 L2 36 L11 28 L17 42 L23 39 L17 26 L30 26 Z" fill="#16131a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+<div id="ripple"></div>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+const W=720,H=1280;const {ease,clamp,lerp,hash,esc,typ}=U;
+const cr=(t,on)=>on||Math.floor(t*2.4)%2?'<span class="cur"></span>':'';
+// каждая строка песни — блок сайта; вид блока по очереди
+const KINDS=U.vmix(['stats','price','form','head'],51);   // 🎲 порядок блоков сайта
+const SEC=[];let Y=0;SONG.lines.forEach((l,i)=>{const k=U.isRepeat(l)?'mq':(i==0?'hero':KINDS[(i-1)%4]);const h=k=='hero'?1050:(k=='mq'?760:950);SEC.push({l,i,k,y:Y,h});Y+=h});
+const END_Y=Y;const LASTE=SONG.lines[SONG.lines.length-1].e;
+function scrollY(t){let y=-40;for(const s of SEC){const a=ease((t-s.l.t+.35)/.35);if(t>=s.l.t-.35)y=lerp(y,s.y-120,a)}const e=ease((t-LASTE-.1)/.6);return lerp(y,END_Y-120,e)}
+function words2(s){const ws=(U.clean(s)||s).split(' ');const m=Math.ceil(ws.length/2);return [ws.slice(0,m).join(' '),ws.slice(m).join(' ')]}
+function head(l,t,size){const [a,b]=words2(l.text);const mid=l.t+(l.e-l.t)*a.length/Math.max(1,(a+b).length);const x=typ(a,l.t,mid,t),y=typ(b,mid,l.e-.1,t);
+ return `<div class="h1" style="font-size:${size}px">${esc(x)}${x.length<a.length?cr(t,1):''}<br><em>${esc(y)}</em>${y&&y.length<b.length?cr(t,1):(y?cr(t,t<l.e):'')}</div>`}
+function btnPress(l,t){return t>l.e-.1&&t<l.e}
+function render(t){let h='';
+ SEC.forEach(s=>{const {l,k,y}=s;const p=U.paren(l.text);const kw=U.longest(l.text);
+  if(k=='hero')h+=`<div class="sec" style="top:${y}px"><div class="nav"><span>${esc((SONG.title||'').toLowerCase())} ✦</span><span><i>о нас</i><i>ночь</i><i>контакты</i></span></div><div class="lbl" style="margin-top:80px">${esc(SONG.artist||'')}</div><div style="margin-top:20px">${head(l,t,104)}</div><div class="btn ${t>l.e-.1?'pk':''}" style="transform:scale(${btnPress(l,t)?.95:1})">${esc(kw)} →</div><div style="margin-top:60px;height:330px;border-radius:30px;background:linear-gradient(135deg,#e8336d,#f0866a 55%,#3a2028)"></div></div>`;
+  if(k=='stats'){const n=Math.floor(clamp((t-l.t)/(l.e-l.t))*(10+hash(l.i)*90));h+=`<div class="sec" style="top:${y}px"><div class="lbl">0${l.i+1} — ${esc(kw)}</div><div style="margin-top:20px">${head(l,t,92)}</div><div class="cards"><div class="cd"><div class="n">${n}</div><div class="s">${esc(U.words(l.text)[0]||'')}</div></div><div class="cd"><div class="n">${t>l.e-.3?'∞':Math.floor(n*1.7)}</div><div class="s">раз</div></div><div class="cd"><div class="n">1</div><div class="s">${esc(SONG.title||'')}</div></div></div></div>`}
+  if(k=='price'){const tmp=Math.floor(36+clamp((t-l.t)/(l.e-l.t))*63);h+=`<div class="sec" style="top:${y}px"><div class="lbl">0${l.i+1} — тариф</div><div class="price"><div class="tag" style="transform:scale(${1+.08*Math.sin(t*10)})">🔥 HOT</div><div class="ps">уровень</div><div class="pn">${tmp}°</div><div style="color:#fff">${head(l,t,76).replace('class="h1"','class="h1" style="color:#fff"')}</div><div class="btn pk" style="transform:scale(${btnPress(l,t)?.95:1})">${t>l.e?'✓ Выбрано':'Выбрать'}${p?' ('+esc(p)+')':''}</div></div></div>`}
+  if(k=='form'){const txt=U.clean(l.text);const mid=(l.t+l.e)/2;const msg=t<mid?typ(txt,l.t,mid,t):txt.slice(0,Math.floor(txt.length*(1-clamp((t-mid)/((l.e-mid)*.8)))));h+=`<div class="sec" style="top:${y}px"><div class="lbl">0${l.i+1} — обратная связь</div><div style="margin-top:20px">${head(l,t,88)}</div><div class="form"><div class="ta">${esc(msg)}<span class="cur"></span></div><div class="cnt"><span>лимит: 3 слова</span><span>${msg.length} симв.</span></div><div class="btn" style="background:${t>l.e-.1?'#2a9d5a':'#16131a'}">Отправить</div></div></div>`}
+  if(k=='head')h+=`<div class="sec" style="top:${y}px"><div class="lbl">0${l.i+1}</div><div style="margin-top:20px">${head(l,t,96)}</div><div class="btn pk" style="transform:scale(${btnPress(l,t)?.95:1})">${t>l.e?'♥ В избранном':'В избранное'}</div></div>`;
+  if(k=='mq'){const txt=(U.clean(l.text)||'').toUpperCase()+' ✦ ';const off=t*240;[0,200,400].forEach((dy,j)=>{h+=`<div class="mq ${j==1?'b':''}" style="top:${y+80+dy}px;transform:rotate(${j%2?4:-4}deg)"><div style="left:${(j%2?-1:1)*(off%600)-600}px">${esc(txt.repeat(6))}</div></div>`})}});
+ h+=`<div class="sec" style="top:${END_Y}px"><div class="h1" style="font-size:96px">${esc(SONG.title||'')}</div><div style="margin-top:60px;border-top:1px solid #d8d0c4;padding-top:30px;font-size:20px;color:#888;display:flex;justify-content:space-between"><span>© localhost:3000</span><span>${esc(SONG.artist||'')}</span></div></div>`;
+ const P=document.getElementById('page');P.innerHTML=h;P.style.transform=`translateY(${-scrollY(t)}px)`;
+ const fs=SEC.find(s=>s.k=='form'&&t>s.l.e&&t<s.l.e+.7);document.getElementById('toast').style.opacity=fs?clamp((t-fs.l.e)/.12)*clamp((fs.l.e+.7-t)/.2):0;
+ const ry=Math.sin(t*.6)*7,rx=4+Math.sin(t*.4)*3,rz=Math.sin(t*.5+1)*2;const intro=ease(t/.6);const endu=ease((t-LASTE-.3)/.8);const sc=lerp(.8,1.04,intro)-endu*.3;
+ document.getElementById('win').style.transform=`rotateX(${rx+(1-intro)*20}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${sc})`;document.getElementById('win').style.borderRadius=(30*endu+(1-intro)*30)+'px';
+ // мышка: к кнопке текущего блока и клик в конце строки
+ const cs=SEC.filter(s=>t>=s.l.t-.3).pop()||SEC[0];const mx=cs.k=='mq'?560:170,my=cs.k=='mq'?1100:(cs.k=='price'?700:(cs.k=='form'?860:560));const u=ease((t-cs.l.t)/(cs.l.e-cs.l.t));
+ const M=document.getElementById('mouse');M.style.left=lerp(600,mx,u)+'px';M.style.top=lerp(1150,my,u)+'px';M.style.opacity=t>LASTE+.3?1-endu:1;
+ const R=document.getElementById('ripple');const cu=(t-cs.l.e+.1)/.4;if(cu>0&&cu<1){const r=10+40*cu;R.style.left=(mx-r)+'px';R.style.top=(my-r)+'px';R.style.width=R.style.height=2*r+'px';R.style.opacity=1-cu}else R.style.opacity=0;
+}
+document.fonts.ready.then(()=>{document.getElementById('slug').textContent=(U.words(SONG.title).join('-')||'song').toLowerCase();render(0);window.READY=1});
+</script></body></html>

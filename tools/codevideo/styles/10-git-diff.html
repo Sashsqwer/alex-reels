@@ -1,0 +1,161 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#010409}
+body{font-family:Inter,sans-serif;color:#e6edf3}
+#view{position:absolute;inset:0;overflow:hidden;background:#0d1117}
+#cam{position:absolute;left:0;top:0;transform-origin:0 0}
+#doc{position:absolute;left:0;top:0;width:1060px}
+.pr{position:absolute;left:30px;top:30px;width:1000px}
+.pr h1{font-size:38px;font-weight:600;line-height:1.2}.pr h1 span{color:#7d8590;font-weight:400}
+.st{display:flex;align-items:center;gap:14px;margin-top:16px;font-size:20px;color:#7d8590}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:30px;font-weight:600;font-size:20px;color:#fff;background:#238636}
+.pill.m{background:#8957e5}
+.br{font-family:'JetBrains Mono';font-size:17px;color:#58a6ff;background:#121d2f;padding:3px 9px;border-radius:7px}
+.tabs{display:flex;gap:30px;margin-top:26px;border-bottom:1px solid #30363d;font-size:20px;color:#7d8590;padding-bottom:14px}
+.tabs b{color:#e6edf3;font-weight:600;border-bottom:3px solid #f78166;padding-bottom:12px}
+.tabs i{font-style:normal;background:#30363d;border-radius:12px;padding:1px 9px;font-size:16px;margin-left:6px}
+.file{position:absolute;left:30px;top:270px;width:1000px;border:1px solid #30363d;border-radius:10px;overflow:hidden;background:#0d1117}
+.fh{height:56px;background:#161b22;border-bottom:1px solid #30363d;display:flex;align-items:center;gap:14px;padding:0 18px;font:600 19px 'JetBrains Mono'}
+.fh .cnt{color:#3fb950}.fh .cnt2{color:#f85149}
+.sq{display:inline-block;width:11px;height:11px;margin-right:2px;background:#30363d}.sq.g{background:#3fb950}.sq.r{background:#f85149}
+.hunk{height:40px;line-height:40px;background:#121d2f;color:#7d8590;font:500 18px 'JetBrains Mono';padding-left:130px}
+.row{position:relative;height:48px;line-height:48px;font:700 23px 'JetBrains Mono';white-space:pre}
+.row .n{position:absolute;left:0;width:56px;text-align:right;color:#6e7681;font-weight:500;font-size:18px}
+.row .n2{left:58px}
+.row .s{position:absolute;left:128px;width:20px}
+.row .c{position:absolute;left:152px}
+.row.add{background:rgba(46,160,67,.15)}.row.add .n{background:rgba(46,160,67,.25);color:#7ee787}.row.add .s{color:#3fb950}
+.row.del{background:rgba(248,81,73,.13)}.row.del .n{background:rgba(248,81,73,.22);color:#ffa198}.row.del .s{color:#f85149}
+.row.add em{font-style:normal;background:rgba(46,160,67,.45);border-radius:3px}.row.del em{font-style:normal;background:rgba(248,81,73,.42);border-radius:3px}
+.row.ctx{color:#adbac7}
+.cur{display:inline-block;width:3px;height:30px;background:#e6edf3;vertical-align:-6px}
+.cm{position:absolute;left:150px;width:700px;border:1px solid #30363d;border-radius:12px;background:#161b22;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.5);transform-origin:20px 0}
+.cm .h{display:flex;align-items:center;gap:12px;padding:12px 16px;font-size:18px;color:#7d8590;border-bottom:1px solid #30363d}
+.cm .h b{color:#e6edf3}
+.av{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#0d1117}
+.cm .b{padding:14px 18px;font-size:22px;font-weight:600}
+.cm .sg{margin:0 16px 14px;border:1px solid #30363d;border-radius:8px;font:700 19px 'JetBrains Mono';overflow:hidden}
+.cm .sg div{padding:6px 12px;white-space:pre}
+.rx{display:flex;gap:8px;padding:0 16px 14px}.rx span{border:1px solid #30363d;border-radius:20px;padding:3px 12px;font-size:18px;background:#0d1117}
+.rx span.on{border-color:#1f6feb;background:rgba(56,139,253,.15)}
+#ci{position:absolute;left:30px;width:1000px;border:1px solid #30363d;border-radius:10px;background:#161b22;padding:18px 22px}
+#ci .t{font-size:22px;font-weight:700;margin-bottom:12px}
+#ci .k{display:flex;align-items:center;gap:12px;font-size:19px;color:#adbac7;height:38px}
+.dot{width:20px;height:20px;border-radius:50%;border:3px solid #d29922;border-top-color:transparent}
+.dot.ok{border:none;background:#3fb950;position:relative}.dot.ok:after{content:'✓';position:absolute;left:4px;top:-2px;color:#0d1117;font-weight:900;font-size:15px}
+#mbtn{display:inline-block;margin-top:16px;background:#238636;color:#fff;font-weight:700;font-size:22px;padding:12px 26px;border-radius:9px}
+#mouse{position:absolute;width:30px;height:40px;z-index:9}
+#stamp{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-10deg);border:7px solid #3fb950;color:#3fb950;border-radius:14px;padding:6px 28px;font:900 74px Inter;letter-spacing:4px;opacity:0;z-index:8;background:rgba(13,17,23,.6)}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:7}
+#vg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(100% 75% at 50% 45%,transparent 60%,rgba(0,0,0,.55) 100%);z-index:6}
+</style></head><body>
+<div id="view"><div id="cam"><div id="doc">
+ <div class="pr"><h1 id="ttl"></h1><div class="st"><span class="pill" id="pill">⑂ Open</span><span id="who"></span></div>
+  <div class="tabs"><span>Conversation <i id="nc">0</i></span><span>Commits <i id="nk">1</i></span><b>Files changed <i>1</i></b></div></div>
+ <div class="file" id="file"><div class="fh"><span>▾</span><span id="fname"></span><span style="flex:1"></span><span class="cnt" id="pl"></span><span class="cnt2" id="mi"></span><span id="sqs"></span></div>
+  <div class="hunk" id="hunk"></div><div id="rows"></div></div>
+ <div id="cms"></div>
+ <div id="ci"><div class="t" id="cit">Checks</div><div id="cik"></div><div id="mbtn">Squash and merge</div></div>
+ <svg id="mouse" viewBox="0 0 30 40"><path d="M2 2 L2 32 L10 25 L15 37 L20 35 L15 23 L26 23 Z" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+</div></div></div>
+<canvas id="fx"></canvas><div id="stamp">APPROVED</div><div id="vg"></div>
+<!-- 🎛 настройки (SmmSong::styleOpts): эффекты — по песне или 🧪 свой набор; pool — отдельные эффекты для «🧪 Свой микс» (по строкам, припев) -->
+<script type="application/json" id="style-opts">
+{"opts":[{"k":"fx","name":"Эффекты","cap":1,"def":"mix","v":[["mix","🎲 По песне","комментарии, подсказки, реакции, approve"],["own","🧪 Свой набор","эффекты выбираешь сам"]]}],
+ "pool":[["comment","💬 Комментарий"],["suggest","✏️ Подсказка"],["react","🔥 Реакции"],["approve","✅ Approve"],["repeat","🔁 «Это припев»"]]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🔀 Pull request: песня — правки в коде на GitHub. Старый черновик строки (−), новая строка печатается (+), ревью, проверки, «Squash and merge».
+// От названия песни: номер PR, ветка, кто ревьюит, какие строки «переписаны», какие эффекты где (комментарий, подсказка, реакции, штамп).
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash,esc}=U;const R=U.rng(10);
+const LASTE=S.lines[S.lines.length-1].e;
+const slug=s=>(U.words(s).slice(0,3).join('-')||'song').toLowerCase();
+const PRN=100+Math.floor(R()*880);
+const REV=U.pick([['nastya','#f778ba'],['dev-bro','#a5d6ff'],['lead','#ffa657'],['mom','#7ee787'],['producer','#d2a8ff']],3);
+const EMO=U.pick([['🔥','❤️','🚀'],['😭','💔','🔁'],['👀','🔥','💯'],['🎧','✨','❤️']],4);
+// черновик строки: слова переставлены / «TODO» / одно слово заменено
+function draft(text,i){const ws=U.clean(text).split(/\s+/).filter(Boolean);if(ws.length<2)return'// TODO: '+text;const k=Math.floor(hash(i+U.SEED%71)*3);
+ if(k==0){const a=ws.slice();const j=Math.floor(a.length/2);[a[0],a[j]]=[a[j],a[0]];return a.join(' ')}
+ if(k==1)return'// TODO: '+ws.slice(0,Math.max(2,Math.ceil(ws.length/2))).join(' ')+' …';
+ const a=ws.slice();const j=a.indexOf(U.longest(text));a[j<0?0:j]='???';return a.join(' ')}
+// строки диффа
+const ROWS=[];let oldN=10+Math.floor(R()*40),newN=oldN;const KIND=U.shuffle(['chg','add','chg','add','add','chg','add','chg'],5);
+// 🧪 свой набор (fx=own, U.FXS), по строкам (U.fxLine: эффект/none и слово), припев (U.fxChorus) — блок style-opts выше
+const ALLFX=['comment','suggest','react','approve','repeat'],OWN=U.opt('fx','mix')=='own'?U.FXS.filter(k=>ALLFX.includes(k)):[];
+const POOL=OWN.length?U.shuffle(OWN,6):U.shuffle(['comment','suggest','react','approve','react','comment'],6);let pi=0;const FX=[];
+S.lines.forEach((l,i)=>{const rep=U.isRepeat(l);const k=rep?'ctx':KIND[i%KIND.length];
+ if(k=='chg'){ROWS.push({k:'del',txt:draft(l.text,i),t:l.t-.02,e:l.t+.25,on:oldN++,l});ROWS.push({k:'add',txt:l.text,t:l.t,e:l.e,nn:newN++,l,src:ROWS.length-1})}
+ else if(k=='ctx'){ROWS.push({k:'ctx',txt:l.text,t:l.t,e:l.e,on:oldN++,nn:newN++,l})}
+ else ROWS.push({k:'add',txt:l.text,t:l.t,e:l.e,nn:newN++,l});
+ const FC=U.fxChorus(),ov=U.fxLine(i),w=ov?U.fxWord(l,ov.w):'';let fk=null;
+ if(rep&&FC!='auto'&&FC!='same')fk=ALLFX.includes(FC)?FC:'none';
+ else{const rk=rep&&FC=='auto'&&!FX.some(f=>f.k=='repeat');if(i%2==1||rep&&FC=='auto')fk=rk?'repeat':rep&&FC=='auto'?'react':POOL[(pi++)%POOL.length]}
+ if(ov&&(ov.k=='none'||ALLFX.includes(ov.k)))fk=ov.k;else if(ov&&ov.k=='auto'&&!fk&&w)fk=POOL[(pi++)%POOL.length];
+ if(fk&&fk!='none')FX.push({k:fk,row:ROWS.length-1,l,w})});
+const PLUS=ROWS.filter(r=>r.k=='add').length,MINUS=ROWS.filter(r=>r.k=='del').length;
+const RH=48,ROW0=270+56+40;const rowY=j=>ROW0+j*RH;
+// комментарии раздвигают строки ниже себя
+const CMH=j=>{let h=0;for(const f of FX)if(f.row<j&&f.k!='react')h+=f.h||0;return h};
+function init(){
+ document.getElementById('ttl').innerHTML=esc(U.clean(S.lines[0].text).slice(0,40))+' <span>#'+PRN+'</span>';
+ document.getElementById('who').innerHTML=`<b style="color:#e6edf3">you</b> хочет влить 1 коммит в <span class="br">main</span> из <span class="br">feat/${esc(slug(S.title||'song'))}</span>`;
+ document.getElementById('fname').textContent='lyrics/'+slug(S.title||'song')+'.lrc';
+ document.getElementById('pl').textContent='+'+PLUS;document.getElementById('mi').textContent='−'+MINUS;
+ document.getElementById('sqs').innerHTML=[...Array(5)].map((_,k)=>`<i class="sq ${k<Math.round(5*PLUS/(PLUS+MINUS||1))?'g':'r'}"></i>`).join('');
+ document.getElementById('hunk').textContent=`@@ -${ROWS[0].on||10},${MINUS} +${ROWS[0].nn||10},${PLUS} @@ ${(S.artist||'').toLowerCase()}`;
+ const box=document.getElementById('rows');ROWS.forEach((r,j)=>{const d=document.createElement('div');d.className='row '+r.k;d.innerHTML=`<span class="n">${r.on||''}</span><span class="n n2">${r.nn||''}</span><span class="s">${r.k=='add'?'+':r.k=='del'?'−':''}</span><span class="c"></span>`;box.appendChild(d);r.el=d});
+ const cms=document.getElementById('cms');FX.forEach((f,i)=>{if(f.k=='react')return;const d=document.createElement('div');d.className='cm';const kw=f.w||U.longest(f.l.text);
+  const head=`<div class="h"><span class="av" style="background:${REV[1]}">${REV[0][0].toUpperCase()}</span><b>${REV[0]}</b> ${f.k=='approve'?'approved these changes':'commented'} · now</div>`;
+  if(f.k=='suggest')d.innerHTML=head+`<div class="b">Suggested change</div><div class="sg"><div style="background:rgba(248,81,73,.13);color:#ffa198">− ${esc(draft(f.l.text,i+3))}</div><div style="background:rgba(46,160,67,.15);color:#7ee787">+ ${esc(U.clean(f.l.text))}</div></div>`;
+  else if(f.k=='repeat')d.innerHTML=head+`<div class="b">🔁 эта строка уже была выше — оставляем, это припев</div><div class="rx"><span class="on">${EMO[0]} 3</span><span>${EMO[1]} 1</span></div>`;
+  else if(f.k=='approve')d.innerHTML=head+`<div class="b">LGTM ${EMO[0]} «${esc(kw)}» — лучшее слово в релизе</div>`;
+  else d.innerHTML=head+`<div class="b">${EMO[2]} «${esc(kw)}» — вот здесь мурашки</div><div class="rx"><span class="on">${EMO[0]} 2</span><span>${EMO[1]} 1</span></div>`;
+  cms.appendChild(d);f.el=d});
+ FX.forEach(f=>{if(f.el)f.h=f.el.getBoundingClientRect().height+24});
+ const ck=['build','lint','tests: '+slug(S.title||'song'),'vibe-check'];document.getElementById('cik').innerHTML=ck.map(c=>`<div class="k"><span class="dot"></span><span>${esc(c)}</span></div>`).join('');
+ build()}
+function typed(r,t){const s=r.txt;if(r.k=='del'||r.k=='ctx')return t>=r.t-.02?s.length:0;return U.typ(s,r.t,Math.max(r.t+.3,r.e-.2),t).length}
+function cursorRow(t){let j=0;ROWS.forEach((r,k)=>{if(t>=r.t-.02)j=k});return j}
+// камера: пружина, таблица заранее (детерминированно)
+const CIY=()=>rowY(ROWS.length)+CMH(ROWS.length)+30;
+function target(t){const end=t>LASTE+.1;if(end){const u=t-LASTE;return u<1.1?{x:390,y:CIY()+80,z:1.0,r:0}:{x:530,y:CIY()-250,z:.66,r:-1.5}}
+ const j=cursorRow(t),r=ROWS[j];const cx=152+typed(r,t)*13.8+30;let y=rowY(j)+CMH(j)+RH/2;
+ const f=FX.find(f=>f.row==j&&f.k!='react'&&t>r.e-.1);if(f)y+=80;
+ return{x:Math.max(300,Math.min(cx-60,780)),y,z:1.3+.06*(j%3),r:(j%2?1.4:-1.4)}}
+const DT=1/300,KEYS=['x','y','z','r'];let TAB=[];
+function build(){let s={x:360,y:120,z:1.2,r:0},v={x:0,y:0,z:0,r:0};const w={x:7,y:7,z:5,r:4};for(let i=0;i<=(S.dur+1)/DT;i++){const g=target(i*DT);for(const k of KEYS){v[k]+=(w[k]*w[k]*(g[k]-s[k])-2*w[k]*v[k])*DT;s[k]+=v[k]*DT}if(i%3==0)TAB.push({...s})}}
+function cam(t){const f=t/(DT*3),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};KEYS.forEach(k=>o[k]=a[k]+(b[k]-a[k])*u);return o}
+function hl(r,s){// подсветка слов, которых не было в черновике
+ if(r.k=='ctx')return esc(s);const other=r.k=='add'&&r.src!=null?ROWS[r.src].txt:r.k=='del'&&ROWS.find(x=>x.src===ROWS.indexOf(r))?.txt;if(!other)return esc(s);
+ const ow=new Set(other.toLowerCase().split(/\s+/));return s.split(/(\s+)/).map(w=>/\S/.test(w)&&!ow.has(w.toLowerCase())?'<em>'+esc(w)+'</em>':esc(w)).join('')}
+function render(t){
+ const cj=cursorRow(t);const end=t>LASTE+.1;
+ ROWS.forEach((r,j)=>{const on=t>=r.t-.02;r.el.style.top=CMH(j)+'px';r.el.style.position='relative';r.el.style.opacity=on?1:0;
+  const n=typed(r,t);const done=n>=r.txt.length;r.el.querySelector('.c').innerHTML=(done?hl(r,r.txt):esc(r.txt.slice(0,n)))+(j==cj&&!end&&(t<r.e||Math.floor(t*2.4)%2)?'<span class="cur"></span>':'');
+  if(r.k=='del'){const u=clamp((t-r.t)/.15);r.el.style.transform=`translateX(${(1-u)*-30}px)`}else r.el.style.transform=''});
+ document.getElementById('rows').style.height=(ROWS.length*RH+CMH(ROWS.length))+'px';
+ FX.forEach(f=>{if(!f.el)return;const r=ROWS[f.row];const u=ease(clamp((t-r.e+.1)/.3));f.el.style.top=(rowY(f.row)+CMH(f.row)+RH+12)+'px';f.el.style.opacity=u;f.el.style.transform=`scale(${.92+.08*u})`});
+ // реакции: всплывают эмодзи над строкой
+ const fx=document.getElementById('fx').getContext('2d');fx.setTransform(U.DPR,0,0,U.DPR,0,0);fx.clearRect(0,0,W,H);
+ const k=cam(t);document.getElementById('cam').style.transform=`translate(${W/2}px,${H*.58}px) rotate(${k.r}deg) scale(${k.z}) translate(${-k.x}px,${-k.y}px)`;
+ const toScr=(x,y)=>{const a=k.r*Math.PI/180;const dx=(x-k.x)*k.z,dy=(y-k.y)*k.z;return[W/2+dx*Math.cos(a)-dy*Math.sin(a),H*.58+dx*Math.sin(a)+dy*Math.cos(a)]};
+ FX.forEach((f,i)=>{if(f.k!='react')return;const r=ROWS[f.row];const u=t-(r.e-.2);if(u<0||u>1.3)return;const[sx,sy]=toScr(600,rowY(f.row)+CMH(f.row));
+  fx.font='44px serif';fx.textAlign='center';for(let q=0;q<9;q++){const a=clamp(1-u/1.3);const x=sx+(hash(q+i*9)-.5)*300+Math.sin(u*5+q)*14,y=sy-u*(260+hash(q+3)*200);fx.globalAlpha=a;fx.fillText(EMO[q%3],x,y)}fx.globalAlpha=1});
+ // проверки, штамп, кнопка, мышка
+ const ci=document.getElementById('ci');ci.style.top=CIY()+'px';
+ [...ci.querySelectorAll('.dot')].forEach((d,q)=>d.classList.toggle('ok',t>LASTE*(q+1)/5));
+ const ap=FX.find(f=>f.k=='approve');const stT=ap?ROWS[ap.row].e+.2:LASTE+.3;const st=document.getElementById('stamp');const su=t-stT;
+ st.style.opacity=su>0&&su<1.1?clamp(su/.08)*clamp((1.1-su)/.2):0;st.style.transform=`translate(-50%,-50%) rotate(-10deg) scale(${1.6-.6*ease(clamp(su/.15))})`;
+ const mb=document.getElementById('mbtn'),ms=document.getElementById('mouse');const mu=t-LASTE;const merged=mu>.8;
+ mb.textContent=merged?'✓ Merged':'Squash and merge';mb.style.background=merged?'#8957e5':'#238636';mb.style.transform=mu>.65&&mu<.8?'scale(.94)':'';
+ const p=document.getElementById('pill');p.textContent=merged?'⑃ Merged':'⑂ Open';p.className='pill'+(merged?' m':'');
+ const bx=110,by=CIY()+40*4+70;const mt=ease(clamp((mu-.1)/.5));ms.style.left=lerp(900,bx+120,mt)+'px';ms.style.top=lerp(by+260,by+10,mt)+'px';ms.style.opacity=mu>.1?1:0;
+ document.getElementById('nc').textContent=FX.filter(f=>f.k!='react'&&t>ROWS[f.row].e).length;
+ if(merged){fx.save();for(let q=0;q<140;q++){const v=mu-.8;const x=W/2+(hash(q)-.5)*900*Math.min(1,v*1.5),y=H*.35-400*v+520*v*v*(.6+hash(q+2))+(hash(q+5)-.5)*200;fx.fillStyle=['#8957e5','#3fb950','#58a6ff','#f778ba','#ffa657'][q%5];fx.globalAlpha=clamp(1.6-v);fx.save();fx.translate(x,y);fx.rotate(v*8+q);fx.fillRect(-6,-3,12,6);fx.restore()}fx.restore()}
+}
+document.fonts.ready.then(()=>{const c=document.getElementById('fx');c.width=W*U.DPR;c.height=H*U.DPR;c.style.width=W+'px';c.style.height=H+'px';init();render(0);window.READY=1});
+</script></body></html>

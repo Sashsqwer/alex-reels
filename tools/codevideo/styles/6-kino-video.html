@@ -1,0 +1,74 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=JetBrains+Mono:wght@500;700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#000}
+body{font-family:Inter,sans-serif;color:#fff}
+.sh{position:absolute;inset:0;overflow:hidden;opacity:0}
+.sh img{position:absolute;left:50%;top:50%;height:1280px;width:auto;min-width:720px;transform-origin:50% 50%;filter:contrast(1.1) saturate(.9) brightness(.92)}
+#grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.35}
+#leak{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;background:radial-gradient(60% 50% at 85% 20%,rgba(255,140,60,.9),transparent 70%)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar{position:absolute;left:0;width:720px;height:150px;background:#000;z-index:5}
+#sub{position:absolute;left:40px;right:40px;bottom:200px;text-align:center;font-weight:700;font-size:40px;line-height:1.2;z-index:6;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#sub span{display:inline-block;transition:none}
+#big{position:absolute;left:0;width:720px;top:50%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:150px;letter-spacing:-6px;line-height:.85;z-index:6;mix-blend-mode:difference;opacity:0;text-transform:uppercase}
+#tc{position:absolute;left:40px;top:96px;z-index:6;font:500 18px 'JetBrains Mono';color:#bbb;letter-spacing:2px}
+#tc2{position:absolute;right:40px;top:96px;z-index:6;font:500 18px 'JetBrains Mono';color:#bbb;letter-spacing:2px}
+#tc2 i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e53935;margin-right:8px}
+#end{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0}
+#end .a{font-weight:900;font-size:110px;letter-spacing:-4px;line-height:.9;text-align:center}
+#end .b{font:500 22px 'JetBrains Mono';color:#aaa;margin-top:24px;letter-spacing:4px}
+#vg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 70% at 50% 50%,transparent 50%,rgba(0,0,0,.75) 100%);z-index:4}
+</style></head><body>
+<div id="shots"></div>
+<canvas id="grain" width="360" height="640" style="width:720px;height:1280px"></canvas>
+<div id="leak"></div><div id="vg"></div><div id="flash"></div>
+<div class="bar" style="top:0"></div><div class="bar" style="bottom:0"></div>
+<div id="tc">SCENE 01</div><div id="tc2"><i></i>02:47</div>
+<div id="sub"></div><div id="big"></div>
+<div id="end"><div class="a" id="ea"></div><div class="b" id="eb"></div></div>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script src="clips.js"></script>
+<script>
+const W=720,H=1280;
+const ease=x=>x<=0?0:x>=1?1:(1-Math.cos(Math.PI*x))/2;const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));const lerp=(a,b,u)=>a+(b-a)*u;
+function hash(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+// shots: [t0,t1,photo, z0,z1, x0,x1, y0,y1]  (x,y offsets in px)
+// строки песни → кадры: клип по словам строки, припев — быстрая нарезка
+const ZF=U.alt(0,[0,1],61);   // 🎲 наезд или отъезд первым (клипы — clips.js)
+const SH=[],LY=[],BIG=[];const LASTE=SONG.lines[SONG.lines.length-1].e;
+SONG.lines.forEach((l,i)=>{const t0=i?l.t-.05:0,t1=SONG.lines[i+1]?SONG.lines[i+1].t-.05:LASTE+.3;const z=(i+ZF)%2?[1.0,1.15]:[1.15,1.0];
+ if(U.isRepeat(l)&&t1-t0>1.6){const n=Math.min(4,Math.floor((t1-t0)/.6));for(let k=0;k<n;k++){const a=t0+(t1-t0)*k/n,b=t0+(t1-t0)*(k+1)/n;SH.push([a,b,clipFor(l.text+' '+k,i*7+k),1.2,1.05,0,0,0,0])}}
+ else SH.push([t0,t1,clipFor(l.text,i),z[0],z[1],0,0,0,0]);
+ LY.push([l.t,l.e,l.text]);const kw=U.longest(l.text);if(kw.length>2)BIG.push([Math.max(l.t,l.e-.8),l.e,kw])});
+SH.push([LASTE+.3,SONG.dur+1,clipFor('конец',99),1.0,1.1,0,0,0,0]);
+function init(){document.getElementById('ea').innerHTML=U.esc(SONG.title||'').replace(/ /,'<br>');document.getElementById('eb').textContent=(SONG.artist||'').toUpperCase();const S=document.getElementById('shots');SH.forEach((s,i)=>{S.innerHTML+=`<div class="sh" id="s${i}"><img src="clips/${s[2]}/0001.jpg"></div>`});render(0).then(()=>{window.READY=1})}
+async function render(t){
+ const pend=[];
+ SH.forEach((s,i)=>{const e=document.getElementById('s'+i);const on=t>=s[0]&&t<s[1]+.12;e.style.opacity=on?(t<s[0]+.0?0:1):0;e.style.zIndex=on?2:1;
+  if(on){const u=clamp((t-s[0])/(s[1]-s[0]));const k=ease(u);const punch=1+.08*Math.max(0,1-(t-s[0])/.18);
+   const im=e.querySelector('img');const fi=clipFrame(s[2],t-s[0]);const src='clips/'+s[2]+'/'+String(fi).padStart(4,'0')+'.jpg';if(!im.src.endsWith(src)){im.src=src;pend.push(im.decode().catch(()=>{}))}
+   im.style.transform=`translate(-50%,-50%) translate(${lerp(s[5],s[6],k)}px,${lerp(s[7],s[8],k)}px) scale(${lerp(s[3],s[4],k)*punch}) rotate(${Math.sin(t*.7)*.6}deg)`}});
+ // flash on cut
+ let fl=0;SH.forEach(s=>{const d=t-s[0];if(d>=0&&d<.1)fl=Math.max(fl,(1-d/.1)*.55)});document.getElementById('flash').style.opacity=fl;
+ document.getElementById('leak').style.opacity=.25+.25*Math.sin(t*1.3)+(fl>0?.4:0);
+ // subtitles word by word
+ let L=null;LY.forEach(l=>{if(t>=l[0]&&t<l[1]+.25)L=l});const sub=document.getElementById('sub');
+ if(L){const ws=L[2].split(' ');const p=clamp((t-L[0])/((L[1]-L[0])*.85));const n=Math.ceil(p*ws.length);sub.innerHTML=ws.map((w,i)=>`<span style="opacity:${i<n?1:0};transform:translateY(${i==n-1?(1-clamp((t-L[0]-(i/ws.length)*(L[1]-L[0])*.85)/.12))*10:0}px)">${w}</span>`).join(' ');sub.style.opacity=t>L[1]?clamp(1-(t-L[1])/.25):1}else sub.innerHTML='';
+ // big words
+ const B=document.getElementById('big');let bo=0,bt='';BIG.forEach(b=>{if(t>=b[0]&&t<b[1]){bt=b[2];const d=t-b[0];bo=clamp(d/.06)*clamp((b[1]-t)/.12);B.style.transform=`translateY(-50%) scale(${1.25-.25*ease(d/.25)})`}});
+ B.textContent=bt;B.style.opacity=bo;B.style.fontSize=Math.min(150,960/Math.max(1,bt.length))+'px';
+ // timecode
+ let sc=1;SH.forEach((s,i)=>{if(t>=s[0])sc=i+1});document.getElementById('tc').textContent='SCENE '+String(sc).padStart(2,'0')+' · '+(t).toFixed(2).padStart(5,'0');
+ document.querySelector('#tc2 i').style.opacity=Math.floor(t*2)%2?1:.2;
+ // grain
+ const g=document.getElementById('grain').getContext('2d');const id=g.createImageData(360,640);const seed=Math.floor(t*30);for(let i=0;i<id.data.length;i+=4){const v=(hash(i*.37+seed*13.1)*255)|0;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}g.putImageData(id,0,0);
+ await Promise.all(pend);
+ // end
+ const E=document.getElementById('end');const eu=ease((t-LASTE-.3)/.6);E.style.opacity=eu;
+ document.getElementById('sub').style.display=t>LASTE+.2?'none':'block';
+}
+window.addEventListener('load',()=>document.fonts.ready.then(init));
+</script></body></html>

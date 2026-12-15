@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#010402}
+body{font-family:'JetBrains Mono',monospace}
+#crt{position:absolute;inset:0;background:radial-gradient(110% 80% at 50% 45%,#06180d 0%,#020904 70%,#000 100%);overflow:hidden}
+#view{position:absolute;inset:0;perspective:1400px}
+#cam{position:absolute;left:0;top:0;transform-origin:0 0}
+#term{position:absolute;left:0;top:0;width:900px}
+.l{position:absolute;left:0;white-space:pre;font-size:30px;font-weight:700;height:50px;line-height:50px;color:#39ff88;text-shadow:0 0 6px rgba(57,255,136,.55),0 0 16px rgba(57,255,136,.15)}
+.d{color:#1f9a55;text-shadow:0 0 6px rgba(31,154,85,.6)}.p{color:#b6ffcf}.r{color:#ff3b4e;text-shadow:0 0 8px rgba(255,59,78,.6)}.y{color:#ffe14d;text-shadow:0 0 10px rgba(255,225,77,.7)}
+.inv{background:#39ff88;color:#02140a;text-shadow:none;padding:0 10px}
+.cu{display:inline-block;width:18px;height:34px;background:#39ff88;vertical-align:-6px;box-shadow:0 0 12px #39ff88}
+#rain{position:absolute;inset:0}
+#scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 5px);mix-blend-mode:multiply}
+#flash{position:absolute;inset:0;pointer-events:none;background:#ff1e3c;opacity:0;mix-blend-mode:screen}
+#vg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(100% 80% at 50% 45%,transparent 55%,rgba(0,0,0,.85) 100%)}
+#off{position:absolute;inset:0;pointer-events:none;background:#000;opacity:0}
+#offl{position:absolute;left:0;top:50%;width:720px;height:4px;background:#c8ffe0;box-shadow:0 0 30px #39ff88;opacity:0}
+#endt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;font-weight:800;color:#39ff88;text-shadow:0 0 10px rgba(57,255,136,.6)}
+</style></head><body>
+<div id="crt"><canvas id="rain" width="720" height="1280"></canvas>
+<div id="view"><div id="cam"><div id="term"></div></div></div>
+<div id="scan"></div><div id="flash"></div><div id="vg"></div>
+<div id="endt"><div id="endw" style="font-size:110px;line-height:.95;text-align:center"></div><div style="font-size:34px;margin-top:18px">[ ✓ match: 100% ]</div></div>
+<div id="off"></div><div id="offl"></div></div>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+const W=720,H=1280,LH=50;let CW=18;
+const ease=x=>x<=0?0:x>=1?1:(1-Math.cos(Math.PI*x))/2;const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+function hash(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+const PR='<span class="d">~$ </span>';
+// [time start, time end(typing), html-prefix, text, cls]  cls: typed text class
+const S=[];let Y=0;
+function cmd(t0,t1,txt){S.push({t0,t1,pre:PR,txt,cls:'',y:Y++})}
+function out(t0,t1,txt,cls='d'){S.push({t0,t1,pre:'',txt,cls,y:Y++})}
+// строки песни → сеанс в терминале (команда + вывод, длинное — в две строки)
+const VERB=U.vmix(['ssh baby','uptime','sensors','cat чувства.log','ping тебя','tail -f ночь','grep любовь','whoami'],41);
+// 🎲 какие строки «горячие», где сканер и удаление, в какую сторону крен
+const CO=U.alt(0,[0,1,2],42),SCN=U.alt(0,[0,1,2],43),DLI=U.alt(3,[2,3,4],44),SG=U.alt(1,[1,-1],45);
+const SP=[];   // особые моменты: [время, вид]
+function wrap(s,n){const ws=s.split(' ');const out=[];let cur='';for(const w of ws){if((cur+' '+w).trim().length>n&&cur){out.push(cur);cur=w}else cur=(cur+' '+w).trim()}if(cur)out.push(cur);return out}
+SONG.lines.forEach((l,i)=>{const d=l.e-l.t;let t=l.t;const txt=U.clean(l.text)||l.text;const p=U.paren(l.text);
+ if(U.isRepeat(l)){out(t,t,'@grant');out(t+.15,t+.15,'@grant2:'+txt.slice(0,18));SP.push([t,'grant',l.e]);const parts=wrap(txt,22);parts.forEach((x,k)=>out(t+.3+k*(d-.3)/parts.length,t+.3+(k+1)*(d-.3)/parts.length-.05,x,'p'));return}
+ if(i%3==0){cmd(t,t+Math.min(.6,d*.25),VERB[(i/3|0)%VERB.length]);t+=Math.min(.7,d*.3)}
+ const parts=wrap(txt,22);const cls=(i+CO)%3==2?'r':((i+CO)%3==1?'p':'');if(cls=='r')SP.push([l.t,'hot',l.e]);
+ parts.forEach((x,k)=>out(t+k*(l.e-t)/parts.length,t+(k+1)*(l.e-t)/parts.length-.05,(cls=='r'&&k==0?'⚠ ':'')+x,cls));
+ if(p)out(l.e-.1,l.e,'> '+p,'y');
+ if(i==Math.min(SCN,SONG.lines.length-1)){out(l.e,l.e,'@scan');SP.push([l.e,'scan',l.e+1.3])}
+ if(i==DLI){out(l.e,l.e,'@del');SP.push([l.e,'del',l.e+1.2])}});
+const LASTE=SONG.lines[SONG.lines.length-1].e;out(LASTE+.05,LASTE+.1,(SONG.title||'').toLowerCase(),'y');
+const spAt=(k,t)=>SP.find(x=>x[1]==k&&t>=x[0]&&t<x[2]);
+const DEL=(SONG.lines[3]?U.words(SONG.lines[3].text):['слова']).map(w=>w.toLowerCase()+'.txt').concat(['голосовое.ogg','скрин.png']);
+function lineHTML(s,t){
+ if(s.txt=='@scan'){const p=clamp((t-s.t0)/1.2);const n=Math.floor(p*10);return `<span class="d">scan [</span>${'█'.repeat(n)}<span class="d">${'░'.repeat(10-n)}] ${Math.floor(p*100)}%</span>`}
+ if(s.txt=='@del'){const k=Math.floor(clamp((t-s.t0)/1.1)*DEL.length);const f=DEL[Math.min(k,DEL.length-1)];return `<span class="r">rm ${f}</span>`}
+ if(s.txt=='@grant'){const k=t-s.t0;const bl=Math.floor(t*6)%2;return `<span class="inv" style="opacity:${k<.4?bl:1}"> ACCESS GRANTED </span>`}
+ if(s.txt.startsWith('@grant2:')){return `<span class="inv" style="background:#ffe14d"> ${s.txt.slice(8).toUpperCase()} ✓ </span>`}
+ const n=s.t1<=s.t0?s.txt.length:Math.floor(clamp((t-s.t0)/(s.t1-s.t0))*s.txt.length);
+ return s.pre+`<span class="${s.cls}">${s.txt.slice(0,n).replace(/</g,'&lt;')}</span>`}
+function last(t){let r=S[0];for(const s of S)if(t>=s.t0)r=s;return r}
+// camera keys per block (alternating tilt)
+const CK=[];SONG.lines.forEach((l,i)=>{const sd=(i%2?1:-1)*SG;CK.push([l.t-.05,2.05+(i%3)*.08,7*sd,12*sd]);if(spAt('grant',l.t+.01))CK.push([l.t,1.6,-3,-6]);if(spAt('hot',l.t+.01))CK.push([(l.t+l.e)/2,2.3,-4*sd,-5*sd])});CK.sort((a,b)=>a[0]-b[0]);CK.unshift([0,2.1,-7,-12]);CK.push([LASTE+.1,1.0,0,0]);
+const DT=1/600;let TAB=[];
+function tgt(t){let k=CK[0];for(const c of CK)if(t>=c[0])k=c;const s=last(t);const n=s.t1<=s.t0?s.txt.length:Math.floor(clamp((t-s.t0)/(s.t1-s.t0))*s.txt.length);
+ const plen=s.pre?3:0;const cx=(plen+n)*CW;return{fx:Math.max(cx-40,150),fy:s.y*LH+25,z:k[1],rz:k[2],ry:k[3]}}
+function build(){let st={fx:300,fy:0,z:1.2,rz:-8,ry:-14},v={fx:0,fy:0,z:0,rz:0,ry:0};const WK={fx:14,fy:14,z:8,rz:6,ry:6};
+ for(let i=0;i<=(SONG.dur+1)/DT;i++){const g=tgt(i*DT);for(const k in WK){const w=WK[k];v[k]+=(w*w*(g[k]-st[k])-2*w*v[k])*DT;st[k]+=v[k]*DT}if(i%5==0)TAB.push(Object.assign({},st))}}
+function cam(t){const f=t/(DT*5),i=Math.floor(f),u=f-i;const a=TAB[Math.min(i,TAB.length-1)],b=TAB[Math.min(i+1,TAB.length-1)];const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o}
+function render(t){
+ let h='';const L=last(t);
+ for(const s of S){if(t<s.t0)continue;let x=lineHTML(s,t);if(s===L&&t<23)x+=(t<s.t1+.05||Math.floor(t*2.4)%2?'<span class="cu"></span>':'');h+=`<div class="l" style="top:${s.y*LH}px">${x}</div>`}
+ document.getElementById('term').innerHTML=h;
+ const c=cam(t);const sx=W*.6,sy=H*.45;document.getElementById('view').style.perspectiveOrigin=`${sx}px ${sy}px`;
+ const jit=spAt('hot',t)?(hash(Math.floor(t*40))-.5)*6:0;
+ document.getElementById('cam').style.transform=`translate(${sx+jit}px,${sy}px) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.z}) translate(${-c.fx}px,${-c.fy}px)`;
+ // flash red on overheat
+ document.getElementById('flash').style.opacity=spAt('hot',t)?(.05+.05*Math.sin(t*18)):0;
+ // matrix rain during grant
+ const rc=document.getElementById('rain').getContext('2d');rc.clearRect(0,0,W,H);const g=spAt('grant',t);const ra=g?clamp((t-g[0])/.2)*clamp((g[2]-t)/.25):0;
+ if(ra>0){rc.font="700 22px 'JetBrains Mono'";const ch=(U.clean(SONG.title)+'01'+U.clean(SONG.lines[0].text)).replace(/\s/g,'');for(let c2=0;c2<30;c2++){const sp=300+hash(c2)*500;const y0=((t*sp+hash(c2+5)*H)%(H+400))-200;for(let k=0;k<14;k++){const y=y0-k*26;rc.fillStyle=`rgba(57,255,136,${ra*(1-k/14)*(k==0?1:.6)})`;rc.fillText(ch[Math.floor(hash(c2*31+k+Math.floor(t*8))*ch.length)],c2*24+4,y)}}}
+ // end: CRT off then title
+ const e=t-(LASTE+.4);const off=document.getElementById('off'),ol=document.getElementById('offl');
+ if(e>0&&e<.6){const u=e/.35;off.style.opacity=clamp(u);ol.style.opacity=clamp(1-(e-.35)/.25);ol.style.transform=`scaleX(${1-clamp((e-.3)/.3)*.98})`}else{off.style.opacity=e>0?1:0;ol.style.opacity=0}
+ const et=document.getElementById('endt');et.style.opacity=clamp((t-LASTE-.95)/.3);et.style.zIndex=5;et.style.transform=`scale(${1.15-.15*ease((t-LASTE-.95)/.6)})`;
+}
+document.fonts.ready.then(()=>{const c=document.createElement('canvas').getContext('2d');c.font="700 30px 'JetBrains Mono'";CW=c.measureText('абвгдеabcdef').width/12;document.getElementById('endw').innerHTML=U.esc((SONG.title||'').toUpperCase()).replace(/ /,'<br>');document.getElementById('endw').style.fontSize=Math.min(110,900/Math.max(4,(SONG.title||'').length))+'px';build();render(0);window.READY=1});
+</script></body></html>

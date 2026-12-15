@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#f1ede4}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c"></canvas>
+<!-- 🎛 настройки стиля для студии (SmmSong::styleOpts): значения-номера — вариант из списка стиля (U.choose), auto — по песне -->
+<script type="application/json" id="style-opts">
+{"opts": [{"k": "pal", "name": "Цвет", "def": "auto", "v": [["auto", "🎲 По песне"], ["0", "Бумага и красный"], ["1", "Белый и синий"], ["2", "Жёлтый"], ["3", "Серый и оранжевый"], ["4", "Чёрный и лайм"], ["5", "Мята и розовый"]], "cap": 1, "sw": {"0": "#e3231b", "1": "#1d4ed8", "2": "#ffd400", "3": "#ff5a1f", "4": "#d7ff3a", "5": "#ff3f8e"}}]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script>
+// 🟥 Плакат: швейцарский стиль — сетка 6×10, огромный номер строки, слова встают в модули и подгоняются по ширине, круг и плашки.
+// Припев — цвета наоборот. От названия песни: палитра, раскладка каждой строки (слева/справа/вертикаль), место круга, шрифт номера.
+const W=720,H=1280,S=SONG,{ease,clamp,lerp,hash}=U;let X;
+const M=40,CW=(W-2*M)/6,RH=(H-2*M)/10;
+const PAL=U.choose([{p:'#f1ede4',i:'#111111',a:'#e3231b'},{p:'#f4f4f2',i:'#0b0b0b',a:'#1d4ed8'},{p:'#ffd400',i:'#111111',a:'#ffffff'},{p:'#e9e6df',i:'#1b1b1b',a:'#ff5a1f'},{p:'#101010',i:'#f2f2f2',a:'#d7ff3a'},{p:'#dfe7e2',i:'#13201a',a:'#ff3f8e'}],'pal',12);
+const NUMF=U.pick(["900 330px Inter","700 300px 'JetBrains Mono'"],13);
+const LASTE=S.lines[S.lines.length-1].e;
+const easeOut=x=>1-Math.pow(1-clamp(x),4);
+// раскладка строки: где слова (столбец, ширина), вертикальное слово, круг
+const LAY=S.lines.map((l,i)=>{const r=U.rng(100+i);const ws=U.wordTimes(l).slice(0,7);const v=Math.floor(r()*3);
+ return{l,ws,v,col:v==1?2:0,span:v==1?4:(5+Math.floor(r()*2)),circ:[Math.floor(r()*5),Math.floor(r()*3),.8+r()*.9],num:String(i+1).padStart(2,'0'),rep:U.isRepeat(l),vert:v==2?U.longest(l.text).toUpperCase():''}});
+function fit(s,w,hmax,wt=900){X.font=`${wt} 100px Inter`;const m=X.measureText(s).width||1;return Math.min(hmax,100*w/m)}
+function txt(s,x,y,size,col,wt=900,al='left',f='Inter'){X.font=`${wt} ${size}px ${f}`;X.fillStyle=col;X.textAlign=al;X.textBaseline='alphabetic';X.fillText(s,x,y)}
+function drawLine(L,t,P,out){// out — 0…1 уход (сдвиг вверх с маской)
+ const{l,ws}=L;const u0=clamp((t-l.t+.25)/.35);
+ X.save();if(out>0){X.beginPath();X.rect(0,0,W,H*(1-out));X.clip();X.translate(0,-out*120)}
+ // номер строки
+ X.save();X.beginPath();X.rect(M,M,W-2*M,RH*2.6);X.clip();X.font=NUMF;X.fillStyle=P.a;X.textBaseline='alphabetic';X.textAlign=L.v==1?'right':'left';
+ X.fillText(L.num,L.v==1?W-M+8:M-14,M+RH*2.45+(1-easeOut(u0))*RH*2.6);X.restore();
+ // круг
+ const[cc,cr,cs]=L.circ;const cu=easeOut((t-l.t)/.6);if(cu>0){X.fillStyle=P.a;X.globalAlpha=L.rep?1:.95;X.beginPath();X.arc(M+(cc+.5)*CW+CW,M+(6+cr)*RH,cs*CW*cu,0,7);X.fill();X.globalAlpha=1}
+ // вертикальное слово вдоль края
+ if(L.vert){const s=fit(L.vert,H-2*M-RH*3.7,CW*1.15);X.save();X.translate(W-M,M+RH*3);X.rotate(Math.PI/2);const vu=easeOut((t-l.t-.1)/.5);X.beginPath();X.rect(0,0,(H-2*M-RH*3.7)*vu,CW*1.3);X.clip();txt(L.vert,0,s*.78,s,P.i);X.restore()}
+ // слова — по одному на ряд, подогнаны по ширине модуля
+ const x0=M+L.col*CW,wmax=(L.vert?Math.min(L.span,5):L.span)*CW;let y=M+RH*3;const kw=U.longest(l.text).toLowerCase();
+ ws.forEach((w,k)=>{const s=fit(w.w.toUpperCase(),wmax,RH*1.05);const hgt=s*.86;if(y+hgt>H-M-RH*.6)return;const u=easeOut((t-w.t+.05)/.28);
+  const key=w.w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')===kw.replace(/[^\p{L}\p{N}]/gu,'');
+  if(u>0){X.save();X.beginPath();X.rect(x0-6,y-4,wmax*u+12,hgt+14);X.clip();
+   if(key){X.font=`900 ${s}px Inter`;const ww=X.measureText(w.w.toUpperCase()).width;X.fillStyle=P.a;X.fillRect(x0-6,y-4,ww+14,hgt+14)}
+   txt(w.w.toUpperCase(),x0+(1-u)*-40,y+hgt*.98,s,key&&P.a!==P.i?(P.a==='#ffffff'?P.i:P.p):P.i);X.restore()}
+  y+=hgt+10});
+ X.restore()}
+function render(t){
+ X.setTransform(U.DPR,0,0,U.DPR,0,0);
+ let ci=-1;S.lines.forEach((l,i)=>{if(t>=l.t-.25)ci=i});const L=LAY[Math.max(0,ci)];
+ const inv=L&&L.rep&&ci>=0;const P=inv?{p:PAL.i,i:PAL.p,a:PAL.a}:PAL;
+ X.fillStyle=P.p;X.fillRect(0,0,W,H);
+ // сетка и служебный текст
+ X.strokeStyle=P.i;X.globalAlpha=.12;X.lineWidth=1;for(let c=0;c<=6;c++){X.beginPath();X.moveTo(M+c*CW,M);X.lineTo(M+c*CW,H-M);X.stroke()}for(let r=0;r<=10;r++){X.beginPath();X.moveTo(M,M+r*RH);X.lineTo(W-M,M+r*RH);X.stroke()}X.globalAlpha=1;
+ X.fillStyle=P.i;X.fillRect(M,H-M-RH*.42,W-2*M,3);
+ const meta=[(S.artist||'').toUpperCase(),(S.title||'').toUpperCase(),'№ '+String(Math.max(1,ci+1)).padStart(2,'0')+' / '+String(S.lines.length).padStart(2,'0'),t.toFixed(2).padStart(5,'0')+' S'];
+ meta.forEach((m,k)=>txt(m.slice(0,22),M+(k%2)*CW*3,H-M-RH*.42+30+Math.floor(k/2)*22,16,P.i,700,'left',"'JetBrains Mono'"));
+ if(t>LASTE+.3){// финал: название на весь плакат
+  const u=t-LASTE-.3;const ws=U.words(S.title||'').slice(0,4);let y=M+RH*1.2;X.fillStyle=PAL.a;X.fillRect(0,0,W,H*easeOut(u/.4));
+  ws.forEach((w,k)=>{const s=fit(w.toUpperCase(),W-2*M,RH*2.4);const vu=easeOut((u-.15-k*.1)/.35);X.save();X.beginPath();X.rect(M,y-4,(W-2*M)*vu,s*.9+10);X.clip();txt(w.toUpperCase(),M,y+s*.86,s,PAL.a==='#ffffff'?PAL.i:PAL.p);X.restore();y+=s*.9+14});
+  txt((S.artist||'').toUpperCase(),M,H-M-20,26,PAL.a==='#ffffff'?PAL.i:PAL.p,700,'left',"'JetBrains Mono'");return}
+ if(ci<0)return;
+ const prev=ci>0?LAY[ci-1]:null;const l=L.l;const sw=clamp((t-l.t+.25)/.25);
+ if(prev&&sw<1)drawLine(prev,t,P,easeOut(sw));
+ drawLine(L,t,P,0);
+}
+U.fonts(["900 100px Inter","700 30px 'JetBrains Mono'","700 100px 'JetBrains Mono'"]).then(()=>{X=U.canvas('c');render(0);window.READY=1});
+</script></body></html>

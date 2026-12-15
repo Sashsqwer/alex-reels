@@ -1,0 +1,344 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=IBM+Plex+Mono:wght@600;700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:var(--bg)}
+body{font-family:'JetBrains Mono',monospace}
+:root{--bg:#0b0806;--w:#f3e9dc;--dim:#a8977f;--kw:#8f7f6a;--k:#ffb347;--s:#e9c98f;--cm:#6d5f50;--a:#ffb347;--b:#7fd4ff}
+#bg,#gr{position:absolute;left:0;top:0}
+#gr{pointer-events:none;mix-blend-mode:overlay}
+#clip{position:absolute;inset:0;overflow:hidden}
+#clip img{position:absolute;left:0;top:0;width:720px;height:1280px;object-fit:cover;opacity:0;color:transparent}
+.pan{position:absolute;width:420px;height:747px;overflow:hidden;background:#000;isolation:isolate;opacity:0;backface-visibility:hidden;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent 100%);mask-image:radial-gradient(closest-side,#000 45%,transparent 100%)}
+.pan img,#clip img{filter:grayscale(1)}
+.pan img{width:100%;height:100%;object-fit:cover;color:transparent}
+.tint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
+#clip{mix-blend-mode:screen;background:#000;isolation:isolate}
+#clip .tint{z-index:2}
+.g{position:absolute;left:-118px;width:80px;text-align:right;height:124px;line-height:124px;font-size:40px;font-weight:500;color:var(--cm)}
+#fog{position:absolute;inset:0;pointer-events:none;opacity:0}
+#view{position:absolute;inset:0;perspective:820px;overflow:hidden}
+#cam{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d}
+#ghost,#doc{position:absolute;left:0;top:0;transform-origin:0 0}
+.r{position:absolute;left:0;height:124px;line-height:124px;white-space:pre;font-size:78px;font-weight:700;color:var(--w)}
+#ghost .r{color:var(--dim)}
+.kw{color:var(--kw)}.cw{text-shadow:0 0 18px currentColor}.k{color:var(--k)}.s{color:var(--s)}.cm{color:var(--cm);font-weight:500}.d{color:var(--dim)}
+.k.on{text-shadow:0 0 22px var(--k),0 0 6px var(--k);background:var(--ksel);border-radius:6px;box-shadow:0 0 0 4px var(--ksel)}
+.tc{display:inline-block;margin-left:22px;padding:0 12px;height:34px;line-height:30px;border:2px solid var(--cm);border-radius:17px;font-size:20px;font-weight:600;color:var(--dim);vertical-align:14px}
+#fx{position:absolute;left:0;top:0;pointer-events:none}
+#near{position:absolute;left:0;top:430px;font-size:260px;font-weight:700;color:var(--w);white-space:nowrap;opacity:0;pointer-events:none}
+#blk{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.mac .r{font-size:62px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+/* 🔬 объёмные буквы: тонкая тёмная обводка, светлая грань сверху, толщина 7 px вниз, тень на поверхность */
+body.mac .r,body.mac .r span{-webkit-text-stroke:1.6px rgba(18,12,10,.85);paint-order:stroke fill;text-shadow:0 -1px 0 rgba(255,255,255,.35),0 1px 0 rgba(22,15,12,0.93),0 2px 0 rgba(22,15,12,0.90),0 3px 0 rgba(22,15,12,0.87),0 4px 0 rgba(22,15,12,0.84),0 5px 0 rgba(22,15,12,0.81),0 6px 0 rgba(22,15,12,0.78),0 7px 0 rgba(22,15,12,0.75),0 10px 8px rgba(0,0,0,.55),0 16px 26px rgba(0,0,0,.45)!important}
+body.mac .r .fr{color:#fff!important}.mac .g{font-size:34px}
+.fr{color:#fff!important;text-shadow:0 0 16px rgba(255,255,255,.35),0 2px 0 rgba(0,0,0,.5)!important}
+.k.strip.on{background-color:rgba(12,10,10,.78);background-image:repeating-linear-gradient(90deg,rgba(236,232,226,.8) 0 7px,transparent 7px 15px),repeating-linear-gradient(90deg,rgba(236,232,226,.8) 0 7px,transparent 7px 15px);background-size:100% 5px,100% 5px;background-position:0 3px,0 calc(100% - 3px);background-repeat:no-repeat;border-radius:4px;box-shadow:0 0 0 7px rgba(12,10,10,.78)}
+#intro{position:absolute;inset:0;overflow:hidden;opacity:0;pointer-events:none}
+#intro img{position:absolute;left:0;top:0;width:720px;height:1280px;object-fit:cover;color:transparent;transform-origin:50% 46%}
+#intro-t{position:absolute;left:0;right:0;bottom:150px;text-align:center;font-size:30px;font-weight:800;letter-spacing:3px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);opacity:0}
+#tex,#texb{position:absolute;overflow:hidden}#tex img,#texb img{position:absolute;color:transparent}
+body.tex .r{text-shadow:0 2px 0 rgba(0,0,0,.55),0 8px 22px rgba(0,0,0,.65)}
+body.tex .kw,body.tex .cm{color:rgba(240,236,228,.62)}body.tex .g{color:rgba(240,236,228,.4)}
+body.lens .r{text-shadow:-2px 0 rgba(255,40,80,.33),2px 0 rgba(40,200,255,.28),0 2px 0 rgba(0,0,0,.45),0 8px 22px rgba(0,0,0,.55)}
+.k.pill.on{background:none;box-shadow:0 0 0 6px rgba(0,0,0,.35),0 0 0 9px rgba(236,232,226,.85);border-radius:60px}
+.band{position:absolute;height:46px;line-height:44px;width:2600px;overflow:hidden;white-space:nowrap;background:rgba(12,10,10,.88);border-top:2px solid rgba(255,255,255,.07);border-bottom:2px solid rgba(255,255,255,.07);color:var(--dim);font-size:22px;font-weight:600;letter-spacing:2px;opacity:0}
+.band span{display:inline-block}
+#lens{position:absolute;inset:12px;border-radius:64px;box-shadow:0 0 0 80px #000,inset 0 0 110px rgba(0,0,0,.75);pointer-events:none}
+.mac #lens{box-shadow:0 0 0 80px #000,inset 0 0 70px rgba(0,0,0,.5)}.mac #vign{opacity:.55}
+#cur{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--a);pointer-events:none;overflow:hidden}
+#cur b{position:absolute;left:0;right:0;bottom:560px;text-align:center;font-size:64px;font-weight:700;color:var(--bg);white-space:nowrap}#cur i{position:absolute;left:0;right:0;bottom:510px;text-align:center;font-style:normal;font-size:24px;font-weight:600;color:var(--bg);opacity:.75}
+/* своя метка: тонкая каретка + «пилюля» с точкой и именем снизу справа (не плашка сверху) */
+#car{position:absolute;z-index:5;width:8px;height:92px;border-radius:3px;background:var(--a);box-shadow:0 0 18px var(--a)}
+#tag{position:absolute;z-index:5;height:42px;line-height:38px;padding:0 18px 0 36px;border-radius:21px;border:2px solid var(--a);background:rgba(0,0,0,.55);color:var(--a);font-size:26px;font-weight:700;white-space:nowrap}
+#tag:before{content:'';position:absolute;left:13px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--a)}
+#tag2{position:absolute;z-index:4;height:30px;line-height:27px;padding:0 12px 0 26px;border-radius:15px;border:2px solid var(--b);background:rgba(0,0,0,.5);color:var(--b);font-size:18px;font-weight:700;white-space:nowrap;opacity:0}
+#tag2:before{content:'';position:absolute;left:9px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--b)}
+#car2{position:absolute;z-index:4;width:7px;height:84px;border-radius:3px;background:var(--b);opacity:0}
+#fin{position:absolute;left:0;width:720px;text-align:center;top:560px;font-size:118px;font-weight:700;color:var(--w);opacity:0;white-space:nowrap}
+#fin .k{color:var(--k)}
+#sub{position:absolute;left:0;width:720px;text-align:center;top:720px;font-size:28px;font-weight:600;color:var(--dim);opacity:0;white-space:nowrap}
+#leak{position:absolute;inset:0;opacity:0;pointer-events:none}
+#vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(85% 70% at 55% 55%,transparent 45%,rgba(0,0,0,.72) 100%)}
+</style></head><body>
+<canvas id="bg"></canvas><div id="pans" style="position:absolute;inset:0;perspective:900px"></div><div id="clip"><img id="ca0" alt=""><img id="ca1" alt=""><div class="tint" id="ctint"></div></div>
+<div id="view"><div id="cam"><div id="ghost"></div><div id="doc"><div id="car"></div><div id="tag"></div><div id="car2"></div><div id="tag2"></div></div></div></div>
+<canvas id="fx"></canvas><div id="near"></div><div id="fog"></div><div id="leak"></div><div id="fin"></div><div id="sub"></div><div id="vign"></div><canvas id="gr"></canvas><div id="intro"><img id="intro-i" alt=""><div id="intro-t"></div></div><div id="cur"><b id="cur-t"></b><i id="cur-a"></i></div><div id="lens"></div><div id="blk"></div>
+<script type="application/json" id="style-opts">
+{"opts":[
+ {"k":"look","name":"Вариант","cap":1,"def":"macro","v":[["macro","🔬 Макро","как у автора: обложка → нырок в фактуру, рывок камеры на каждом слове, взгляд вдоль поверхности, петля в конце"],["film","🎞 Плёнка","тёплый свет, зерно, вспышки-воспоминания: видео на весь экран, код поверх"],["space","🌌 Космос","строки уходят вглубь, рядом в пространстве летят окна с видео, дым и сеть точек"],["fog","🌫 Туман","прямо и медленно, видео фоном сквозь туман, сильное размытие"],["cut","✂️ Монтаж","резкая смена ракурса на каждой строке, наезды, вспышки видео на ключевых словах"]]},
+ {"k":"pal","name":"Цвет","cap":1,"def":"auto","v":[["auto","🎲 По песне"],["warm","🕯 Тёплый"],["cold","🌊 Холодный"],["rose","🌹 Роза"],["mint","🌿 Мята"],["mono","⚪ Ч/б"]],
+  "sw":{"warm":"#ffb347","cold":"#5aa9ff","rose":"#ff6f91","mint":"#5ef2b0","mono":"#ffffff"}},
+ {"k":"cam","name":"Камера","cap":1,"def":"norm","v":[["soft","🌊 Мягко","повороты меньше, плавнее"],["norm","🎥 Обычно","строки уходят вглубь, рывок на новой строке"],["strong","🌀 Сильно","крутые повороты и рывки"]]},
+ {"k":"dof","name":"🌫 Размытие глубины","tog":1,"def":"1"},
+ {"k":"ghost","name":"🪞 Зеркальные строки","tog":1,"def":"1"},
+ {"k":"tag","name":"🏷 Метка с именем","tog":1,"def":"1"},
+ {"k":"vid","name":"🎞 Вставки видео","tog":1,"def":"1"},
+ {"k":"bg","name":"Фон","cap":1,"def":"tex","v":[["tex","🪵 Фактура","текст «написан» прямо по фото поверхности (кора, металл, бумага) — как у автора"],["one","🖼 Одно фото","одна живая фотография под мотив песни на весь ролик, как у автора"],["mix","🔀 Вперемешку","строки по очереди: настоящее фото, потом видео"],["photo","📷 Фото","живые фото (Unsplash, Pexels), медленно плывут"],["video","🎞 Видео","видео (Pexels, Pixabay)"]]},
+ {"k":"vblur","name":"💧 Размыть видео","tog":1,"def":"1"},
+ {"k":"film","name":"🎞 Под плёнку","tog":1,"def":"1"},
+ {"k":"trx","name":"⚡ Переходы и пролёты","tog":1,"def":"1"},
+ {"k":"lens","name":"📷 Рамка объектива","tog":1,"def":"1"}
+]}
+</script>
+<script src="song.js" onerror="0"></script>
+<script src="common.js"></script>
+<script src="clips.js"></script>
+<script>
+// 🌫 Глубина: строки песни висят кодом в 3D, камера плывёт за кареткой и держит её в одной точке, текст едет под ней.
+// Резкая только строка, которую поют, — выше и ниже уходят в размытие (глубина резкости); новая строка — рывок камеры с размытием.
+// За плоскостью — те же строки зеркально, далеко и мутно (как текст на стекле). Фон по настроению: тёплый — боке и пыль, холодный — дым и сеть точек.
+// Припев (U.isRepeat) — вторая метка у первого раза этой строки и свечение; финал — ключевое слово огромным, всё остальное в тумане.
+// Своё: шрифт JetBrains Mono, каретка с «пилюлей»-меткой снизу справа (имя исполнителя), формы строк, комментарии /* */.
+// 4 варианта (look) — разный монтаж, не только цвет: 🎞 Плёнка (вспышки-воспоминания видео на весь экран, зерно), 🌌 Космос (плоскость уходит вглубь, рядом окна с видео),
+// 🌫 Туман (прямо, медленно, видео фоном сквозь туман), ✂️ Монтаж (смена ракурса на строке, вспышки видео на ключевом слове). Видео — clipFor (Pixabay под строку, иначе Mixkit).
+// Слова-цвета (blue, синий, red, золотой…) красятся своим цветом. Слева — номера рядов.
+// 🎛 bg — фон: фото / видео / вперемешку (подбор — pixabay.py pick: Unsplash, Pexels, Pixabay; фото = клип из одного кадра, движение — здесь),
+// look — вариант, vid — видео, vblur — размыть видео (фон Тумана и Плёнки, окна Космоса; вспышки резкие), pal — цвет, cam — сила камеры, dof — размытие, ghost — зеркальные строки, tag — метка. От песни (U.rng): цвет, формы, стороны поворотов.
+const W=720,H=1280,LH=124,FS=78,MAXC=15,AX=470,AY=690;let CW=46.8;
+const {ease,clamp,hash}=U;const S=SONG;
+const PALS={
+ warm:{bg:'#0b0806',w:'#f6ecdf',dim:'#a8977f',kw:'#94826b',k:'#ffb347',s:'#f1cf8e',cm:'#6e604f',a:'#ffb347',b:'#8fd3ff',mode:'warm',c1:'255,170,80',c2:'255,120,40',c3:'120,70,30'},
+ cold:{bg:'#05070c',w:'#e8eefb',dim:'#7f8aa6',kw:'#6f7c9a',k:'#5aa9ff',s:'#a9c8ff',cm:'#4d5873',a:'#ff4f6d',b:'#5aa9ff',mode:'cold',c1:'60,110,255',c2:'40,70,200',c3:'120,160,255'},
+ rose:{bg:'#0c0609',w:'#fbe9ef',dim:'#a5848f',kw:'#8f6d79',k:'#ff6f91',s:'#ffb3c6',cm:'#6a4d57',a:'#ff6f91',b:'#ffd27a',mode:'warm',c1:'255,110,150',c2:'255,80,120',c3:'110,40,70'},
+ mint:{bg:'#040a08',w:'#e9fbf2',dim:'#7fa696',kw:'#6a8f80',k:'#5ef2b0',s:'#b6f5d8',cm:'#456b5c',a:'#5ef2b0',b:'#ffd27a',mode:'cold',c1:'60,230,160',c2:'30,160,120',c3:'120,255,200'},
+ mono:{bg:'#070707',w:'#f4f4f4',dim:'#8a8a8a',kw:'#777',k:'#ffffff',s:'#cfcfcf',cm:'#555',a:'#ffffff',b:'#9aa4ff',mode:'cold',c1:'200,200,210',c2:'140,140,150',c3:'230,230,240'}};
+const LOOK=U.opt('look','macro');
+const LK={macro:{pals:['warm','rose','cold'],bg:'dark',ax:330,ay:720,rx:36,ry:1,rz:1,k:240,kr:14,dof:.7,grain:1,macro:1},
+ film:{pals:['warm','rose','warm'],bg:'warm',rx:6,ry:1,rz:1,k:46,kr:14,dof:1,grain:1},
+ space:{pals:['cold','mint','cold'],bg:'cold',net:1,rx:28,ry:1.25,rz:.5,k:40,kr:10,dof:1.1},
+ fog:{pals:['mono'],bg:'fog',ax:360,rx:0,ry:.12,rz:0,k:16,kr:5,dof:1.6,fog:1},
+ cut:{pals:['warm','cold','rose','mint'],bg:'',rx:6,ry:1.35,rz:1.5,k:170,kr:0,dof:1,snap:1}}[LOOK]||null;
+const LC=LK||{pals:['warm'],bg:'warm',rx:6,ry:1,rz:1,k:46,kr:14,dof:1};
+const AXL=LC.ax||AX,AYL=LC.ay||AY,MAC=!!LC.macro;
+const TRX=U.on('trx');   // ⚡ переходы между частями (вжух с полосами, гиперпрыжок, наводка резкости), огромное слово у камеры, дым на словах-цветах
+const VB=U.on('vblur'),FILM=U.on('film'),BG1=U.opt('bg','tex')==='one',BGT=U.opt('bg','tex')==='tex',LENS=U.on('lens');   // 🪵 фактура: фото поверхности в плоскости текста; 📷 скруглённая рамка, цветное двоение   // 🖼 одно фото на весь ролик (у всех строк один клип)
+// 🎞 под плёнку: видео 12 к/с, кадр чуть гуляет и мерцает, зерно — стоковая «гладкость» уходит
+const VID=U.on('vid')&&typeof clipFor=='function';
+let PK=U.opt('pal','auto');if(!PALS[PK])PK=U.pick(LC.pals,3);
+const PAL=PALS[PK];for(const k in PAL)if(PAL[k][0]=='#')document.documentElement.style.setProperty('--'+k,PAL[k]);
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');document.documentElement.style.setProperty('--ksel','rgba('+rgb(PAL.k)+',.2)');
+const CAMK={soft:.55,norm:1,strong:1.55}[U.opt('cam','norm')]||1;
+const BGM=LC.bg||PALS[PK].mode,NET=LC.net||(!LC.bg&&PALS[PK].mode=='cold');
+const DOF=U.on('dof'),GHOST=U.on('ghost'),TAG=U.on('tag');
+// ---- строки песни → код ----
+const strip=w=>String(w).replace(/[^\p{L}\p{N}']/gu,'');const lc=w=>w.toLowerCase();const cap=w=>w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w;
+const FORMS=U.shuffle([0,1,2,3,0,2],5);
+const COLW=[[/^(blue|син|голуб|лазур)/,'#5aa9ff'],[/^(red|красн|алы|кров)/,'#ff4f5e'],[/^(gold|золот|жёлт|желт|yellow)/,'#ffc94a'],[/^(green|зелён|зелен)/,'#5ef2a0'],[/^(pink|розов)/,'#ff7ab8'],[/^(purple|violet|фиолет)/,'#b07bff'],[/^(orange|оранж|рыж)/,'#ff9a3d'],[/^(white|бел)/,'#ffffff'],[/^(silver|серебр)/,'#cfd8e6']];
+const colOf=w=>{w=String(w).toLowerCase();for(const [re,c] of COLW)if(re.test(w))return c;return ''};
+function code(ws,i){const P=(s,c,w=-1)=>({s,c,w});const n=ws.length;const id=(k,c,first)=>P(first?lc(ws[k]):cap(ws[k]),c,k);
+ const camel=(a,b,c)=>{const r=[];for(let k=a;k<=b;k++){const q=id(k,c,k==a);if(k>a)q.j=1;r.push(q)}return r};
+ if(n==1)return[id(0,'w',1),P(';','kw')];
+ if(n==2)return[id(0,'w',1),P('.','kw'),id(1,'w',1),P('();','kw')];
+ const f=FORMS[i%FORMS.length];
+ if(f==0)return[id(0,'w',1),P('.','kw'),...camel(1,n-2,'w'),P('(','kw'),id(n-1,'k',1),P(');','kw')];
+ if(f==1){const r=[...camel(0,1,'w'),P(' = "','kw')];for(let k=2;k<n;k++){if(k>2)r.push(P(' ','s'));r.push(P(ws[k],k==n-1?'k':'s',k))}return r.concat([P('";','kw')])}
+ if(f==2){const r=[id(0,'w',1),P('?.','kw'),id(1,'w',1),P('(','kw')];for(let k=2;k<n;k++){if(k>2)r.push(P(', ','kw'));r.push(id(k,k==n-1?'k':'w',1))}return r.concat([P(');','kw')])}
+ return[P('return ','kw'),...camel(0,n-2,'w'),P('(','kw'),id(n-1,'k',1),P(');','kw')]}
+const ROWS=[],LINES=[];let row=0;
+const T0=(S.title||'песня').toLowerCase().replace(/\s+/g,'_').slice(0,24);
+ROWS.push({n:row++,a:0,b:0,ind:0,p:[{s:'/* '+T0+' */',c:'cm',a:0,b:0}],li:-1,hdr:1});row++;
+S.lines.forEach((l,i)=>{const wt=U.wordTimes(l).map(x=>({w:strip(x.w),t:x.t,e:x.e})).filter(x=>x.w);const ws=wt.map(x=>x.w);
+ if(i>0&&(l.t-S.lines[i-1].e>1.1))row++;
+ const pc0=ws.length?code(ws,i):[{s:'// '+U.clean(l.text),c:'cm',w:-1}];const pc=pc0;pc.forEach(p=>{if(p.w>=0){const cl=colOf(ws[p.w]);if(cl){p.col=cl;p.c='cw'}}});const pr=U.paren(l.text);if(pr)pc.push({s:'  // '+pr,c:'cm',w:-1});
+ let pos=0;const keys=[[0,l.t]];pc.forEach(p=>{p.a=pos;pos+=p.s.length;p.b=pos;if(p.w>=0)keys.push([pos,Math.max(keys[keys.length-1][1]+.01,wt[p.w].e)])});
+ keys.push([pos,Math.max(keys[keys.length-1][1]+.08,Math.min(l.e-.05,keys[keys.length-1][1]+.25))]);
+ const rows=[];let cur={a:0,ind:0,p:[]},len=0;
+ pc.forEach(p=>{if(len+p.s.length>MAXC&&cur.p.length&&len>6&&p.w>=0&&!p.j){cur.b=cur.p[cur.p.length-1].b;rows.push(cur);cur={a:cur.b,ind:2,p:[]};len=0}cur.p.push(p);len+=p.s.length});cur.b=pos;rows.push(cur);
+ rows.forEach(r=>{r.n=row++;r.li=i;ROWS.push(r)});
+ let kwi=-1;ws.forEach((w,k)=>{if(kwi<0||w.length>ws[kwi].length)kwi=k});const kp=pc.find(p=>p.c=='k')||pc.find(p=>p.w==kwi);
+ const rep=U.isRepeat(l);const first=rep?S.lines.find(o=>o.i<i&&U.clean(o.text).toLowerCase().slice(0,12)===U.clean(l.text).toLowerCase().slice(0,12)):null;
+ LINES.push({l,i,keys,rows,pos,kp,wt,cw:pc.filter(p=>p.col&&p.w>=0).map(p=>({t:wt[p.w].t,e:wt[p.w].e,col:p.col})),clip:VID?clipFor(l.text,i):null,mem:i>0&&(rep&&!U.isRepeat(S.lines[i-1])||i%4==2),kt:kp&&kp.w>=0?wt[kp.w]:null,rep,first:first?first.i:-1})});
+const lastE=S.lines[S.lines.length-1].e;const DUR=Math.max(S.dur,lastE+1.4);
+const typedAt=(L,t)=>{const k=L.keys;if(t<=k[0][1])return t>=L.l.t-.02?0:-1;for(let j=1;j<k.length;j++)if(t<k[j][1]){const u=(t-k[j-1][1])/(k[j][1]-k[j-1][1]);return Math.floor(k[j-1][0]+(k[j][0]-k[j-1][0])*u+1e-6)}return L.pos};
+// где каретка: ряд и x
+function caretAt(t){let L=null;for(const x of LINES)if(t>=x.l.t-.02)L=x;if(!L)return{x:ROWS[0].p[0].s.length*CW,n:0,L:null};
+ const c=Math.max(0,typedAt(L,t));let r=L.rows[0];for(const q of L.rows)if(c>=q.a)r=q;return{x:(r.ind+c-r.a)*CW,n:r.n,L,c}}
+// ---- камера: пружина, считается заранее (кадр зависит только от t) ----
+const HZ=120,NT=Math.ceil((DUR+1)*HZ)+2,CZ=new Float32Array(NT),CX=new Float32Array(NT),CY=new Float32Array(NT),RY=new Float32Array(NT),RZ=new Float32Array(NT),VY=new Float32Array(NT);
+const SIDE=U.rng(11)()<.5?1:-1;
+function camTarget(t){const c=caretAt(t);const li=c.L?c.L.i:0;const sd=(li%2?1:-1)*SIDE;const h=hash(li+3);
+ let ry=sd*(9+6*h)*CAMK*LC.ry,rz=-sd*(2.5+2.5*hash(li+9))*CAMK*LC.rz;if(t>lastE+.15){ry*=.3;rz*=.3}
+ const zz=LC.snap&&c.L?[0,170,-150,90,-60][(li*3+Math.floor(h*5))%5]*CAMK:0;
+ return[c.x,c.n*LH+LH/2,ry,rz,zz]}
+function springs(){let x,y,ry,rz,vx=0,vy=0,vr=0,vz=0;[x,y,ry,rz]=camTarget(0);const k=LC.k,d=2*Math.sqrt(k)*.92,kr=LC.kr,dr=2*Math.sqrt(kr)*.95,dt=1/HZ;
+ for(let j=0;j<NT;j++){const t=j/HZ;const g=camTarget(t);
+  vx+=(k*(g[0]-x)-d*vx)*dt;vy+=(k*(g[1]-y)-d*vy)*dt;vr+=(kr*(g[2]-ry)-dr*vr)*dt;vz+=(kr*(g[3]-rz)-dr*vz)*dt;
+  x+=vx*dt;y+=vy*dt;if(LC.snap){ry=g[2];rz=g[3]}else{ry+=vr*dt;rz+=vz*dt}CZ[j]=g[4];CX[j]=x;CY[j]=y;RY[j]=ry;RZ[j]=rz;VY[j]=Math.hypot(vx*.5,vy)}}
+const at=(A,t)=>{const f=clamp(t,0,(NT-2)/HZ)*HZ,j=Math.floor(f),u=f-j;return A[j]+(A[j+1]-A[j])*u};
+// ---- фон: тёплый — боке и пыль, холодный — дым и сеть точек ----
+let bx;const BOK=[],DUST=[],NETP=[],SMK=[];
+function initBg(){bx=U.canvas('bg',W,H);const r=U.rng(21);
+ for(let i=0;i<16;i++)BOK.push({x:r()*W,y:r()*H,s:40+r()*110,v:.15+r()*.5,a:.05+r()*.12,c:r()<.6?1:r()<.5?2:3,p:r()*6});
+ for(let i=0;i<90;i++)DUST.push({x:r()*W,y:r()*H,s:.8+r()*2.2,v:4+r()*14,ph:r()*6,a:.2+r()*.5});
+ for(let i=0;i<46;i++)NETP.push({x:r()*W*1.4-W*.2,y:r()*H*1.3-H*.15,vx:(r()-.5)*7,vy:(r()-.5)*7});
+ for(let i=0;i<(BGM=='fog'?10:7);i++)SMK.push({x:r()*W,y:H*.35+r()*H*.6,s:200+r()*260,v:(r()-.5)*14,ph:r()*6,a:.10+r()*.12})}
+function drawBg(t,px,py,chorus){const x=bx;x.fillStyle=PAL.bg;x.fillRect(0,0,W,H);const cc=k=>PAL['c'+k];
+ if(BGM=='dark'){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a2826');g.addColorStop(.6,'#151413');g.addColorStop(1,'#0b0a0a');x.fillStyle=g;x.fillRect(0,0,W,H);return}
+ if(BGM=='warm'){
+  for(const b of BOK){const X=((b.x-px*b.v*.25+Math.sin(t*.3+b.p)*20)%(W+300)+W+300)%(W+300)-150,Y=((b.y-py*b.v*.18-t*6*b.v)%(H+300)+H+300)%(H+300)-150;
+   const g=x.createRadialGradient(X,Y,0,X,Y,b.s);const a=b.a*(1+chorus*.8);g.addColorStop(0,'rgba('+cc(b.c)+','+a+')');g.addColorStop(.7,'rgba('+cc(b.c)+','+a*.6+')');g.addColorStop(1,'rgba('+cc(b.c)+',0)');x.fillStyle=g;x.beginPath();x.arc(X,Y,b.s,0,7);x.fill()}
+  for(const d of DUST){const X=((d.x+Math.sin(t*.7+d.ph)*14-px*.06)%W+W)%W,Y=((d.y-t*d.v-py*.04)%H+H)%H;x.fillStyle='rgba('+cc(1)+','+d.a*(.6+.4*Math.sin(t*2+d.ph))+')';x.beginPath();x.arc(X,Y,d.s,0,7);x.fill()}
+ }else{
+  for(const s of SMK){const X=s.x+Math.sin(t*.25+s.ph)*60+s.v*t-px*.05,Y=s.y+Math.cos(t*.2+s.ph)*40-py*.03;const g=x.createRadialGradient(X,Y,0,X,Y,s.s);const a=s.a*(1+chorus*.9);
+   g.addColorStop(0,'rgba('+cc(1)+','+a+')');g.addColorStop(.5,'rgba('+cc(2)+','+a*.45+')');g.addColorStop(1,'rgba('+cc(2)+',0)');x.fillStyle=g;x.fillRect(X-s.s,Y-s.s,s.s*2,s.s*2)}
+  if(!NET)return;const P=NETP.map(p=>[((p.x+p.vx*t-px*.08)%(W*1.4)+W*1.4)%(W*1.4)-W*.2,((p.y+p.vy*t-py*.05)%(H*1.3)+H*1.3)%(H*1.3)-H*.15]);x.lineWidth=1;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const dd=Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]);if(dd<190){x.strokeStyle='rgba('+cc(3)+','+(.16*(1-dd/190))+')';x.beginPath();x.moveTo(P[i][0],P[i][1]);x.lineTo(P[j][0],P[j][1]);x.stroke()}}
+  for(const p of P){x.fillStyle='rgba('+cc(3)+',.35)';x.fillRect(p[0]-1.5,p[1]-1.5,3,3)}}}
+// ---- DOM строк ----
+const EL=[],GE=[];
+function rowHtml(r,cnt,t){if(r.hdr)return'<span class="cm">'+U.esc(r.p[0].s)+'</span>';let h=' '.repeat(r.ind);const L=LINES[r.li];const end=r.a+cnt;const tcOn=TRX&&r===L.rows[L.rows.length-1]&&end>=r.b&&LINES[L.i+1]&&t>=LINES[L.i+1].l.t;
+ for(const p of r.p){if(p.a>=end)break;const s=p.s.slice(0,Math.max(0,end-p.a));let c=p.c=='w'?'':p.c;if(p.col){h+='<span class="cw" style="color:'+p.col+'">'+U.esc(s)+'</span>';continue}
+  if(p.c=='k'&&L.kt&&t>=L.kt.t-.05&&t<L.kt.e+.9)c+=' on'+(MAC?['',' pill',' strip'][L.i%3]:(L.i%2?' pill':''));
+  if(MAC&&p.w>=0&&L.wt[p.w]&&t<L.wt[p.w].e+.3)c+=' fr';h+=c?'<span class="'+c+'">'+U.esc(s)+'</span>':U.esc(s)}
+ if(tcOn){const ts=(+S.from||0)+L.l.t;h+='<span class="tc">↳ '+Math.floor(ts/60)+':'+String(Math.floor(ts%60)).padStart(2,'0')+'</span>'}return h}
+function init(){if(MAC)document.body.classList.add('mac');const m=document.createElement('span');m.className='r';m.style.visibility='hidden';m.textContent='MMMMMMMMMM';document.body.appendChild(m);CW=m.getBoundingClientRect().width/10;m.remove();
+ const doc=document.getElementById('doc'),gh=document.getElementById('ghost');
+ ROWS.forEach(r=>{const d=document.createElement('div');d.className='r';d.style.top=(r.n*LH)+'px';doc.appendChild(d);const gn=document.createElement('div');gn.className='g';gn.style.top=(r.n*LH)+'px';gn.textContent=r.n+1;doc.appendChild(gn);EL.push({d,k:'',gn});
+  if(GHOST&&!r.hdr){const g=document.createElement('div');g.className='r';g.style.top=(r.n*LH)+'px';gh.appendChild(g);GE.push({d:g,k:''})}else GE.push(null)});
+ gh.style.display=GHOST?'':'none';
+ const nm=(U.artist||U.title||'я').split(/[,&]| feat| ft\.?/i)[0].trim().toLowerCase().slice(0,12);document.getElementById('tag').textContent=nm;
+ document.getElementById('tag2').textContent='♪ '+(U.title||'').toLowerCase().split(/\s+/)[0].slice(0,10);
+ const fl=LINES[LINES.length-1];const fw=fl.kp?fl.kp.s.replace(/[^\p{L}\p{N}']/gu,''):strip(U.longest(fl.l.text));
+ const fin=document.getElementById('fin');fin.innerHTML='<span class="k">'+U.esc(fw)+'</span>.';const fs=Math.min(118,Math.floor(640/((fw.length+1)*.6)));fin.style.fontSize=fs+'px';fin.style.top=(600-fs/2)+'px';
+ document.getElementById('sub').textContent='/* '+(U.title||'')+(U.artist?' — '+U.artist:'')+' */';
+ document.getElementById('leak').style.background='radial-gradient(60% 40% at 80% 15%,rgba('+PAL.c1+',.55),transparent 70%)';
+ if(LOOK=='space'&&VID&&!BG1)LINES.forEach(L=>{if(!L.clip||L.i%2&&!L.rep)return;const e=document.createElement('div');e.className='pan';e.innerHTML='<img alt=""><div class="tint" style="background:'+PAL.k+'"></div>';document.getElementById('pans').appendChild(e);
+  const h=hash(L.i*5+1),sd=L.i%2?1:-1;L.pan={e,im:e.firstChild,x:(sd<0?40:380)+h*60,y:110+hash(L.i+7)*90,z:-60-hash(L.i+3)*220,ry:-sd*(14+h*12),cx0:caretAt(L.l.t).x}});
+ document.getElementById('ctint').style.background=LOOK=='cut'?'transparent':PAL.k;
+ if(LC.fog)document.getElementById('fog').style.background='linear-gradient(180deg,'+PAL.bg+' 0%,transparent 28%,transparent 68%,'+PAL.bg+' 100%)';
+ if(LC.grain||FILM&&VID){const g=U.canvas('gr',W,H);GR.x=g;const r=U.rng(31);for(let k=0;k<4;k++){const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');const im=x.createImageData(160,160);
+  for(let q=0;q<im.data.length;q+=4){const v=r()*255|0;im.data[q]=im.data[q+1]=im.data[q+2]=v;im.data[q+3]=255}x.putImageData(im,0,0);GR.t.push(g.createPattern(c,'repeat'))}}
+ initBg();springs();
+ // 🔬 Макро: рывок камеры почти на каждом слове (не чаще раза в 0,32 с) — свой наклон, крен и угол к поверхности
+ if(MAC){let last=-9,k=0;LINES.forEach(L=>L.wt.forEach(w=>{if(w.t-last<.32)return;last=w.t;const h=a=>hash(k*7+a);
+   CUT.push({t:w.t-.04,ry:(h(1)-.5)*26,rz:(h(2)-.5)*14,rx:32+h(3)*12,z:110+(h(4)-.5)*160,sd:h(5)<.5?1:-1});k++}));
+  const ic=(window.CLIPS_PX||[]).find(c=>c&&c.intro);INTRO.d=ic?ic.d:(LINES.find(Q=>Q.clip)||{}).clip||'';
+  INTRO.t1=clamp(S.lines[0].t+.35,.6,1.1);INTRO.o0=DUR-1.15;
+  document.getElementById('intro-t').textContent=((U.title||'')+(U.artist?'  ·  '+U.artist:'')).toLowerCase().slice(0,48)}
+ document.getElementById('cur-t').textContent=(U.title||'').toLowerCase().slice(0,22);document.getElementById('cur-a').textContent=(U.artist||'').toLowerCase().slice(0,40);
+ document.getElementById('lens').style.display=LENS?'':'none';if(LENS)document.body.classList.add('lens');
+ // 🪵 фактура: плитки одного фото (через одну зеркально — без шва) в плоскости текста; резкая копия — пятном вокруг каретки, размытая — под ней
+ const C0t=LINES.find(Q=>Q.clip);
+ if(VID&&BGT&&C0t){document.body.classList.add('tex');const TW=MAC?760:1300,TH=MAC?1351:2311,X0=-1700,Y0=-1500,WW=5400,HH=row*LH+3200;
+  for(const id of ['texb','tex']){const e=document.createElement('div');e.id=id;e.style.cssText='left:'+X0+'px;top:'+Y0+'px;width:'+WW+'px;height:'+HH+'px';
+   if(MAC){const T2=2000,T1=Math.round(T2*16/9);for(let y=0;y<HH;y+=T2)for(let x=0;x<WW;x+=T1){const im=new Image();im.alt='';im.style.cssText='left:'+(x+(T1-T2)/2)+'px;top:'+(y-(T1-T2)/2)+'px;width:'+T2+'px;height:'+T1+'px;transform:rotate(90deg)';e.appendChild(im);TEX.ims.push(im)}}
+   else for(let y=0;y<HH;y+=TH)for(let x=0;x<WW;x+=TW){const im=new Image();im.alt='';im.style.cssText='left:'+x+'px;top:'+y+'px;width:'+TW+'px;height:'+TH+'px;transform:scale('+((x/TW)%2?-1:1)+','+((y/TH)%2?-1:1)+')';e.appendChild(im);TEX.ims.push(im)}
+   doc.insertBefore(e,doc.firstChild)}
+  TEX.d=C0t.clip;TEX.x0=X0;TEX.y0=Y0;gh.style.display='none'}
+ // 🎗 лента «слово слово слово» под строкой, где слово повторяется (или чётная строка припева)
+ LINES.forEach(L=>{const ws=U.words(L.l.text).map(w=>w.toLowerCase());const cnt={};ws.forEach(w=>{if(w.length>2)cnt[w]=(cnt[w]||0)+1});
+  let w=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];if(!(w&&cnt[w]>=2)&&!(L.rep&&L.i%2==0))return;if(!w||cnt[w]<2)w=(L.kp?L.kp.s:'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();if(!w)return;
+  const r=L.rows[L.rows.length-1],e=document.createElement('div');e.className='band';e.style.left='-500px';e.style.top=(r.n*LH+LH*.84)+'px';
+  e.innerHTML='<span>'+(U.esc(w)+'&nbsp;&nbsp;&nbsp;&nbsp;').repeat(60)+'</span>';doc.appendChild(e);L.band=e});
+ // ⚡ части песни: первая строка, после паузы, начало припева, каждая 4-я — на них переход (по очереди: вжух, гиперпрыжок, наводка резкости)
+ let si=0;LINES.forEach((L,i)=>{const P=LINES[i-1];if(i==0||L.l.t-P.l.e>1||L.rep&&!P.rep||i%4==0){SEC.push({t:L.l.t-.1,k:i==0?'rack':['whip','warp','rack'][(si+(U.SEED%3))%3],sd:hash(i+5)<.5?1:-1,i});si++}});
+ if(TRX)FX.x=U.canvas('fx',W,H)}
+const SEC=[],FX={x:null},TEX={ims:[],d:''},CUT=[],INTRO={d:'',t1:0,o0:0};
+const GR={x:null,t:[]};
+const pad4=n=>String(n).padStart(4,'0');
+const setImg=(im,d,sec,pend)=>{if(FILM)sec=Math.floor(sec*12)/12;const src='clips/'+d+'/'+pad4(clipFrame(d,Math.max(0,sec)))+'.jpg';if(!im.src.endsWith(src)){im.src=src;pend.push(im.decode().catch(()=>{}))}};
+function render(t){
+ const cx=at(CX,t),cy=at(CY,t),vy=at(VY,t);let ry=at(RY,t),rz=at(RZ,t);const fin=clamp((t-lastE-.15)/.9);const fe=ease(fin);
+ const c=caretAt(t);const L=c.L;const chorus=L&&L.rep&&t<L.l.e+.4?ease(clamp((t-L.l.t)/.4))*(1-ease(clamp((t-L.l.e)/.4))):0;
+ // зум: ключевое слово припева — наезд; финал — отъезд
+ const kz=L&&L.kt?Math.sin(Math.PI*clamp((t-L.kt.t)/Math.max(.5,L.kt.e-L.kt.t+.6)))*(L.rep?120:45)*CAMK:0;
+ let wx=0,wb=0,wz=0,wa=0,ww=0;   // ⚡ переход: wx — сдвиг (вжух), wb — размытие, wz — наезд (гиперпрыжок), wa — сила полос/лучей
+ if(TRX)for(const q of SEC){const u=(t-q.t)/.42+.5;if(u<0||u>1)continue;
+  if(q.k=='whip'){wx=q.sd*(u<.5?900*ease(u*2):-900*(1-ease((u-.5)*2)));wb=12*Math.sin(Math.PI*u);wa=Math.sin(Math.PI*u);ww=1}
+  else if(q.k=='warp'){wz=420*Math.sin(Math.PI*u);wb=8*Math.sin(Math.PI*u);wa=Math.sin(Math.PI*u);ww=2}
+  else{const v=clamp((t-q.t)/.6);if(v>=0&&v<1)wb=14*(1-ease(v))}}
+ let mrx=LC.rx,mry=0,mrz=0;
+ if(MAC&&CUT.length){let k=-1;for(let j=0;j<CUT.length;j++){if(CUT[j].t<=t)k=j;else break}
+  const C1=CUT[Math.max(0,k)],C0=CUT[Math.max(0,k-1)],u=k<0?1:clamp((t-C1.t)/.11),e=ease(u);
+  mry=U.lerp(C0.ry,C1.ry,e);mrz=U.lerp(C0.rz,C1.rz,e);mrx=U.lerp(C0.rx,C1.rx,e);wz+=U.lerp(C0.z,C1.z,e);
+  if(k>0&&u<1){const p=Math.sin(Math.PI*u);wx+=C1.sd*280*p;wb+=11*p;wa=Math.max(wa,p*.8);ww=ww||1}
+  if(t<INTRO.t1+.35)wb+=16*(1-ease(clamp((t-INTRO.t1*.45)/(INTRO.t1*.55+.35))))}   // после нырка — наводка резкости
+ const z=kz-(MAC?0:fe*520)+at(CZ,t)+wz;
+ const pend=[];const mem=VID&&LOOK=='film'&&L&&L.mem&&L.clip?ease(clamp((t-L.l.t-.15)/.3))*(1-ease(clamp((t-Math.min(L.l.e,L.l.t+2.4))/.4))):0;
+ const cam=document.getElementById('cam');
+ if(MAC){ry=mry;rz=mrz}
+ cam.style.transform='translate3d('+AXL+'px,'+AYL+'px,'+z.toFixed(1)+'px) rotateZ('+rz.toFixed(2)+'deg) rotateY('+ry.toFixed(2)+'deg) rotateX('+(MAC?mrx:LC.rx*(LOOK=='space'?1:CAMK)).toFixed(2)+'deg) translate('+(-cx-wx).toFixed(1)+'px,'+(-cy).toFixed(1)+'px)';
+ // рывок камеры → размытие всей плоскости
+ const mb=clamp((vy-260)/900,0,1)*7*CAMK+wb;
+ const crow=cy/LH-.5;
+ ROWS.forEach((r,j)=>{let cnt;if(r.hdr)cnt=1;else{const tc=typedAt(LINES[r.li],t);cnt=clamp(tc-r.a,-1,r.b-r.a)}
+  const e=EL[j];if(cnt<0&&!r.hdr){e.gn.style.display='none';if(e.k!=='x'){e.d.innerHTML='';e.k='x';e.d.style.display='none'}if(GE[j])GE[j].d.style.display='none';return}
+  e.d.style.display='';e.gn.style.display='';const kk=(MAC&&LINES[r.li]?r.p.filter(p=>p.w>=0&&LINES[r.li].wt[p.w]&&t<LINES[r.li].wt[p.w].e+.3).length:0)+'|'+cnt+'|'+(LINES[r.li]&&LINES[LINES[r.li].i+1]&&t>=LINES[LINES[r.li].i+1].l.t?1:0)+'|'+(r.p.some(p=>p.c=='k')&&LINES[r.li]&&LINES[r.li].kt&&t>=LINES[r.li].kt.t-.05&&t<LINES[r.li].kt.e+.9?1:0);
+  if(e.k!==kk){e.d.innerHTML=rowHtml(r,cnt,t);e.k=kk}
+  const dd=Math.abs(r.n-crow);const bl=(DOF?clamp((dd-.45)*3.4*LC.dof,0,16):0)+mb+fe*9+mem*5;
+  e.d.style.filter=bl>.15?'blur('+bl.toFixed(2)+'px)':'none';const op=(clamp(1-Math.max(0,dd-.5)*.13,.28,1)*(1-fe*.75)*(1-mem*.5)).toFixed(3);e.d.style.opacity=op;e.gn.style.opacity=(op*.8).toFixed(3);e.gn.style.filter=e.d.style.filter;e.gn.style.color=r.n==c.n?'var(--dim)':'';
+  const g=GE[j];if(g){g.d.style.display='';const gk=String(cnt);if(g.k!==gk){g.d.textContent=' '.repeat(r.ind)+r.p.map(p=>p.s).join('').slice(0,cnt);g.k=gk}}});
+ // зеркальные строки: далеко за плоскостью, отражены, мутные, со своим сдвигом
+ if(GHOST){const gh=document.getElementById('ghost');gh.style.transform='translate3d('+(cx+260)+'px,'+(-LH*1.5)+'px,-760px) scaleX(-1) rotateY(-14deg)';gh.style.filter='blur('+(5+mb*.6).toFixed(1)+'px)';gh.style.opacity=(.26*(1-fe*.6)).toFixed(3)}
+ // каретка и метка
+ const car=document.getElementById('car'),tag=document.getElementById('tag');const blink=L&&t>L.l.e&&t<(LINES[L.i+1]?LINES[L.i+1].l.t:1e9)?(Math.floor(t*2.2)%2?.25:1):1;
+ const X=c.x+4,Y=c.n*LH+16;car.style.left=X+'px';car.style.top=Y+'px';car.style.opacity=(blink*(1-fe)).toFixed(2);
+ tag.style.left=(X+16)+'px';tag.style.top=(Y+90)+'px';tag.style.opacity=TAG?(1-fe).toFixed(2):'0';
+ // припев: вторая метка стоит в конце первого раза этой строки
+ const c2=document.getElementById('car2'),t2=document.getElementById('tag2');
+ if(L&&L.rep&&L.first>=0&&chorus>0){const F=LINES[L.first];const fr=F.rows[F.rows.length-1];const x2=(fr.ind+fr.b-fr.a)*CW+4,y2=fr.n*LH+20;
+  c2.style.left=x2+'px';c2.style.top=y2+'px';c2.style.opacity=(chorus*.9).toFixed(2);t2.style.left=(x2+14)+'px';t2.style.top=(y2+84)+'px';t2.style.opacity=TAG?(chorus*.9).toFixed(2):'0'}
+ else{c2.style.opacity=0;t2.style.opacity=0}
+ document.getElementById('leak').style.opacity=(chorus*.55).toFixed(3);
+ // финал: ключевое слово огромное из тумана
+ const fe2=MAC?0:ease(clamp((t-lastE-.35)/.7));const fn=document.getElementById('fin');fn.style.opacity=fe2.toFixed(3);fn.style.filter='blur('+((1-fe2)*14).toFixed(1)+'px)';fn.style.transform='scale('+(1.25-.25*fe2).toFixed(3)+')';
+ const sb=document.getElementById('sub');sb.style.opacity=MAC?'0':ease(clamp((t-lastE-.8)/.5)).toFixed(3);
+ // 🎞 видео: Плёнка — фон слабо + вспышка-воспоминание; Туман — фон сквозь туман с наплывом; Монтаж — вспышки на ключевом слове; Космос — окна в пространстве
+ const a0=document.getElementById('ca0'),a1=document.getElementById('ca1');let o0=0,o1=0;
+ const C0=LINES.find(Q=>Q.clip);
+ if(VID&&BG1&&C0){   // 🖼 одно фото: весь ролик один кадр, медленный наезд и сдвиг; Плёнка — ярче на «воспоминаниях», Монтаж — вспышка на ключевом слове
+  const kt=L&&L.kt?L.kt.t:-9,fl=LOOK=='cut'&&t>=kt-.02&&t<kt+.26?1:0,u=clamp(t/DUR);
+  o0=({film:.32,space:.42,fog:.55,cut:.26}[LOOK]||.4)+mem*.5+fl*.55;o0*=ease(clamp(t/.8));
+  a0.style.filter='grayscale(1) contrast(1.2) brightness('+(.82+mem*.2+fl*.2).toFixed(2)+')'+(VB&&!mem&&!fl?' blur(2px)':'');
+  let s0=0,s1=DUR;for(const q of SEC){if(q.t<=t)s0=q.t;else{s1=q.t;break}}const pb=ease(clamp((t-s0)/Math.max(1.2,(s1-s0)*.9)));   // 📷 камера отъезжает от фото, на новой части — снова близко
+  a0.style.transform='scale('+(1.42-.38*pb).toFixed(4)+') translate('+((1-pb)*-18).toFixed(1)+'px,'+((1-pb)*-26).toFixed(1)+'px)';setImg(a0,C0.clip,t,pend)}
+ else if(VID&&L&&L.clip&&LOOK!='space'){const P=LINES[L.i-1];
+  if(LOOK=='film'){o0=.3+mem*.6;a0.style.filter='grayscale('+(1-mem*.6).toFixed(2)+') contrast(1.2) brightness('+(.8+mem*.25).toFixed(2)+')'+(VB?' blur('+(2*(1-mem)).toFixed(2)+'px)':'');a0.style.transform='scale('+(1.08-.06*clamp((t-L.l.t)/3)).toFixed(3)+')'}
+  else if(LOOK=='fog'){const u=ease(clamp((t-L.l.t+.1)/.7));o0=.55*u;a0.style.filter='grayscale(1) contrast(1.25) brightness(.85)'+(VB?' blur(2.5px)':'');a0.style.transform='scale('+(1.04+.05*clamp((t-L.l.t)/4)).toFixed(3)+')';if(P&&P.clip&&u<1){o1=.55*(1-u);a1.style.filter=a0.style.filter;setImg(a1,P.clip,t-P.l.t,pend)}}
+  else if(LOOK=='cut'){const kt=L.kt?L.kt.t:L.l.t;o0=(t>=kt-.02&&t<kt+.26)||(t>=L.l.t-.02&&t<L.l.t+.1)?.9:0;a0.style.filter='contrast(1.15) saturate(1.1)';a0.style.transform='scale(1.1)'}
+  if(o0>0)setImg(a0,L.clip,t-L.l.t,pend)}
+ a0.style.opacity=(o0*(1-fe)).toFixed(3);a1.style.opacity=o1.toFixed(3);
+ const fk=Math.floor(t*12),cl=document.getElementById('clip');   // 🎞 плёнка: кадр гуляет на 1–2 px и чуть мерцает (12 раз в секунду)
+ if(FILM&&VID){cl.style.transform='translate('+((hash(fk)-.5)*3).toFixed(1)+'px,'+((hash(fk+77)-.5)*3).toFixed(1)+'px)';cl.style.opacity=(.93+hash(fk+5)*.07).toFixed(3)}else{cl.style.transform='';cl.style.opacity=''}
+ if(LOOK=='space')LINES.forEach(Q=>{if(!Q.pan)return;const v=ease(clamp((t-Q.l.t+.4)/.6))*(1-ease(clamp((t-Q.l.e-2.6)/.8)));const p=Q.pan;
+  if(v<=0){p.e.style.opacity=0;return}const dr=Math.sin((t-Q.l.t)*.6)*20;
+  const par=-(cx-p.cx0)*.35,pv=-(cy-Q.rows[0].n*LH)*.3;p.e.style.left=(p.x+par).toFixed(1)+'px';p.e.style.top=(p.y+dr+pv).toFixed(1)+'px';p.e.style.transform='translateZ('+p.z.toFixed(0)+'px) rotateY('+(p.ry+ry*.4).toFixed(1)+'deg)';p.e.style.opacity=(v*.7*(1-fe)).toFixed(3);
+  p.e.style.filter='blur('+((VB?1.8+Math.abs(p.z)/200:0)+mb*.5).toFixed(1)+'px)';p.im.style.transform=FILM?'translate('+((hash(fk+Q.i)-.5)*3).toFixed(1)+'px,'+((hash(fk+Q.i+9)-.5)*3).toFixed(1)+'px)':'';setImg(p.im,Q.clip,t-Q.l.t,pend)});
+ if(LC.fog)document.getElementById('fog').style.opacity='1';
+ if(GR.x){const g=GR.x;g.clearRect(0,0,W,H);g.globalAlpha=LC.grain?.16:.11;g.fillStyle=GR.t[Math.floor(t*24)%4];g.save();g.translate(Math.floor(hash(Math.floor(t*24))*160),0);g.fillRect(-160,0,W+160,H);g.restore()}
+ if(TEX.d){const src='clips/'+TEX.d+'/0001.jpg';TEX.ims.forEach(im=>{if(!im.src.endsWith(src)){im.src=src;pend.push(im.decode().catch(()=>{}))}});
+  const tx=document.getElementById('tex'),tb=document.getElementById('texb'),mx=cx-TEX.x0,my=cy-TEX.y0,fl=MAC?'brightness(1.02) contrast(1.08) saturate(1.08) sepia(.12)':'brightness('+(.62+mem*.15).toFixed(2)+') contrast(1.15) saturate(.9)';
+  tx.style.webkitMaskImage=tx.style.maskImage='radial-gradient(ellipse 900px 620px at '+mx.toFixed(0)+'px '+my.toFixed(0)+'px,#000 35%,transparent 78%)';
+  tx.style.filter=fl+(mb>.3?' blur('+(mb*.5).toFixed(1)+'px)':'');tb.style.filter=fl+' blur('+(6+mb*.6).toFixed(1)+'px)';a0.style.opacity=0}
+ LINES.forEach(Q=>{if(!Q.band)return;const v=ease(clamp((t-Q.l.t-.2)/.4))*(1-ease(clamp((t-Q.l.e-3)/.6)));Q.band.style.opacity=(v*(1-fe)).toFixed(3);
+  if(v>0)Q.band.firstChild.style.transform='translateX('+(-((t-Q.l.t)*70)%400).toFixed(1)+'px)'});
+ drawBg(t,cx,cy,chorus);drawSmoke(t);drawFx(t,ww,wa);
+ // 🔬 Макро: обложка → нырок в фактуру в начале; в конце — назад из фактуры в обложку (последний кадр = первый: ролик крутится по кругу)
+ const iw=document.getElementById('intro'),ii=document.getElementById('intro-i'),it=document.getElementById('intro-t');
+ if(MAC&&INTRO.d){let op=0,sc=1,bl=0;const a=INTRO.t1*.45;
+  if(t<INTRO.t1){const u=clamp((t-a)/(INTRO.t1-a));sc=1+6*u*u;bl=14*u;op=1-ease(clamp((u-.55)/.45));if(u>0)drawFx(t,2,Math.sin(Math.PI*Math.min(1,u*1.2))*.9)}
+  else if(t>=INTRO.o0){const u=clamp((t-INTRO.o0)/.55);sc=1+6*(1-u)*(1-u);bl=14*(1-u);op=ease(clamp(u/.45));if(u<1)drawFx(t,2,Math.sin(Math.PI*u)*.9)}
+  iw.style.opacity=op.toFixed(3);if(op>0){const src='clips/'+INTRO.d+'/0001.jpg';if(!ii.src.endsWith(src)){ii.src=src;pend.push(ii.decode().catch(()=>{}))}
+   ii.style.transform='scale('+sc.toFixed(3)+')';ii.style.filter='contrast(1.08) saturate(1.05)'+(bl>.2?' blur('+bl.toFixed(1)+'px)':'')}
+  it.style.opacity=(ease(clamp((t-(DUR-.85))/.2))*(1-ease(clamp((t-(DUR-.35))/.2)))).toFixed(3)}
+ else iw.style.opacity='0';
+ if(TRX&&!MAC){const u=clamp((t-(DUR-.75))/.45);document.getElementById('cur').style.height=(ease(u)*H).toFixed(0)+'px'}   // 🟥 финал: шторка цвета акцента снизу вверх
+ // 🔠 огромное слово пролетает у самой камеры (размыто): ключевое слово каждой 3-й строки
+ const nr=document.getElementById('near');let nv=0;
+ if(TRX&&L&&L.kt&&L.i%3==1){const u=clamp((t-L.kt.t+.1)/1.1);if(u>0&&u<1){nv=Math.sin(Math.PI*u);nr.textContent=(L.kp?L.kp.s:'').replace(/[^\p{L}\p{N}]/gu,'');nr.style.transform='translateX('+(W+100-(W*2.6)*u).toFixed(0)+'px) scale(1.15)'}}
+ nr.style.opacity=(nv*.3).toFixed(3);nr.style.filter='blur('+(7+4*(1-nv)).toFixed(1)+'px)';
+ document.getElementById('blk').style.opacity=TRX?'0':ease(clamp((t-(DUR-.45))/.4)).toFixed(3);   // финал: в темноту
+ return pend.length?Promise.all(pend):null}
+// 💨 дым на словах-цветах (blue, синий, red…): облако своего цвета за кареткой
+function drawSmoke(t){if(!TRX)return;const x=bx;LINES.forEach(L=>L.cw.forEach((w,k)=>{const u=(t-w.t)/2.2;if(u<0||u>1)return;const c=rgb(w.col),X0=AXL-60+hash(L.i*7+k)*140,Y0=AY-40;
+ for(let j=0;j<7;j++){const h=hash(L.i*31+k*7+j),r=(90+h*110)*(.4+u*1.1),X=X0+Math.cos(h*6.3)*u*120,Y=Y0-u*140*h+Math.sin(h*9)*40,a=.32*Math.sin(Math.PI*Math.min(1,u*1.6))*(1-u*.4);
+  const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,'rgba('+c+','+a.toFixed(3)+')');g.addColorStop(1,'rgba('+c+',0)');x.fillStyle=g;x.fillRect(X-r,Y-r,r*2,r*2)}}))}
+// ⚡ полосы «вжуха» и лучи гиперпрыжка (детерминированно от t)
+function drawFx(t,kind,a){const x=FX.x;if(!x)return;x.clearRect(0,0,W,H);if(!kind||a<=.02)return;const fk=Math.floor(t*30);
+ if(kind==1){for(let j=0;j<46;j++){const h=hash(fk*0+j*13),y=h*H,len=200+hash(j*7)*700,xx=(hash(j*3+fk)*W*1.4)-W*.2;x.fillStyle='rgba('+(j%5?'235,235,245':PAL.c1)+','+(a*(.08+hash(j)*.22)).toFixed(3)+')';x.fillRect(xx-len/2,y,len,1+hash(j+9)*3)}}
+ else{const cx=W/2,cy=H*.48;for(let j=0;j<140;j++){const h=hash(j*17+3),ang=h*6.283,r0=40+hash(j*5)*180,r1=r0+(120+hash(j*11)*520)*a;x.strokeStyle='rgba('+(j%6?'230,235,255':PAL.c1)+','+(a*(.15+hash(j+1)*.45)).toFixed(3)+')';x.lineWidth=1+hash(j*2)*1.6;x.beginPath();x.moveTo(cx+Math.cos(ang)*r0,cy+Math.sin(ang)*r0);x.lineTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);x.stroke()}
+  x.fillStyle='rgba(0,0,0,'+(a*.35).toFixed(3)+')';x.fillRect(0,0,W,H)}}
+window.render=render;
+document.fonts.ready.then(()=>U.fonts(['700 78px "JetBrains Mono"','800 78px "JetBrains Mono"','500 40px "JetBrains Mono"','700 62px "IBM Plex Mono"'])).then(()=>{init();render(0);window.READY=1});
+</script></body></html>
