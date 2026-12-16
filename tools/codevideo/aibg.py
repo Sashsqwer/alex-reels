@@ -27,8 +27,10 @@ def urls(d):
             for v in x.values(): walk(v)
         elif isinstance(x, list):
             for v in x: walk(v)
+    if str(d.get('status', '')).lower() in ('processing', 'starting', 'queued', 'pending', 'in_queue'):
+        return []
     walk(d.get('result', d.get('output', d)))
-    return out
+    return [u for u in out if '/input_files/' not in u]
 
 
 def main():
@@ -37,8 +39,19 @@ def main():
     if not key:
         sys.exit('нет секрета GENAPI_KEY')
     total = 0.0; got = {}
+    for name, rid in (job.get('fetch') or {}).items():
+        res = {}
+        for _ in range(120):
+            res = call('GET', f'{API}/request/get/{rid}', key)
+            if urls(res) or str(res.get('status', '')).lower() in ('failed', 'error'):
+                break
+            time.sleep(10)
+        us = urls(res); print(f'{name}: заказ {rid} → {len(us)} файл(ов), статус {res.get("status")}' + ('' if us else ' ' + json.dumps(res, ensure_ascii=False)[:600]))
+        for i, u in enumerate(us[:2]):
+            ext = u.split('?')[0].rsplit('.', 1)[-1][:4]
+            urllib.request.urlretrieve(u, os.path.join(out, f'{name}{"" if i == 0 else i}.{ext}')); got[name] = u
     cap = float(job.get('cap', 0) or 0)   # потолок трат на этот запуск, ₽
-    for it in job['items']:
+    for it in job.get('items') or []:
         if cap and total >= cap:
             print(f'стоп: потрачено {total:.2f} ₽ — потолок {cap} ₽'); break
         # "@имя" в значении — ссылка на файл, полученный раньше в этом же запуске (картинка → видео)
@@ -51,6 +64,7 @@ def main():
             body['aspect_ratio'] = it['ratio']
         d = call('POST', f'{API}/networks/{model}', key, body, 120)
         rid = d.get('request_id'); res = d
+        print(f'{it["name"]}: заказ request_id={rid}', flush=True)
         if not rid and not urls(d):
             print(f'{it["name"]}: {model} — не принято: {json.dumps(d, ensure_ascii=False)[:600]}'); continue
         for _ in range(180):
