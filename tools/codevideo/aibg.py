@@ -30,7 +30,8 @@ def urls(d):
     if str(d.get('status', '')).lower() in ('processing', 'starting', 'queued', 'pending', 'in_queue'):
         return []
     walk(d.get('result', d.get('output', d)))
-    return [u for u in out if '/input_files/' not in u]
+    ins = {str(v) for v in (d.get('parameters') or {}).values() if isinstance(v, str)}   # входные ссылки (картинка для видео) — не результат
+    return [u for u in out if u not in ins]
 
 
 def main():
